@@ -263,6 +263,7 @@ export default function Header({
     user,
     isAdmin,
     isSuperAdmin,
+    canEditMenuAccess,
     roleDisplayName,
     logout,
     setUserDirectly,
@@ -337,7 +338,7 @@ export default function Header({
     if (normalizedActiveTab === 'planting') {
       return {
         label: 'Sub Menu Planting',
-        items: PLANTING_SUB_MENUS.filter((item) => item.id !== 'update' || Boolean(user && isAdmin)),
+        items: PLANTING_SUB_MENUS.filter((item) => item.id !== 'update' || Boolean(user && canEditMenuAccess('labita', 'planting'))),
         activeId: plantingSubTab || 'real_tanam_nanas',
         getHref: (id) => getLabitaRoute('planting', id),
         onSelect: (id) => setPlantingSubTab?.(id),

@@ -38,7 +38,9 @@ export default function MasterStatusLokasiView({
   hideUploadAndTemplate = false,
   portal,
 }: MasterStatusLokasiViewProps = {}) {
-  const { canUploadMasterData, isAdmin } = useAuth();
+  const { canEditMenuAccess } = useAuth();
+  const canUploadMasterData = canEditMenuAccess(portal === 'sulam' ? 'sulam' : 'gorong_gorong', 'master_data');
+  const isAdmin = canUploadMasterData;
   const [dataList, setDataList] = useState<any[]>(cachedMasterLokasiList);
   const [totalCount, setTotalCount] = useState<number>(cachedTotalCount);
   const [page, setPage] = useState<number>(1);

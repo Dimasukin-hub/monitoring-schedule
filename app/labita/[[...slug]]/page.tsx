@@ -34,7 +34,7 @@ import InputRealTanamPetikView from '@/components/InputRealTanamPetikView';
 import UserManagementView from '@/components/UserManagementView';
 import { useAuth } from '@/components/AuthProvider';
 import { usePortalAccess } from '@/lib/portalAccess';
-import { getDefaultPortalRoute, hasMenuAccess, hasPortalAccess } from '@/lib/menuAccess';
+import { canEditMenu, getDefaultPortalRoute, hasMenuAccess, hasPortalAccess } from '@/lib/menuAccess';
 import {
   parseLabitaPathname,
   getLabitaRoute,
@@ -42,7 +42,7 @@ import {
 } from '@/lib/portalRoutes';
 
 export default function LabitaDashboardPage() {
-  const { user, isAdmin, isLoading: authLoading } = useAuth();
+  const { user, isAdmin, canEditMenuAccess, isLoading: authLoading } = useAuth();
   const { canAccessLabita } = usePortalAccess();
   const pathname = usePathname();
   const router = useRouter();
@@ -51,6 +51,8 @@ export default function LabitaDashboardPage() {
   const canPengolahan = hasMenuAccess(user, 'labita', 'pengolahan_lahan_bibit_tanam');
   const canPlanting = hasMenuAccess(user, 'labita', 'planting');
   const canUserMgmt = hasMenuAccess(user, 'labita', 'user_management');
+  const canEditPengolahan = canEditMenuAccess('labita', 'pengolahan_lahan_bibit_tanam');
+  const canEditPlanting = canEditMenuAccess('labita', 'planting');
 
   // Guard login: sesuai role atau kustomisasi akses menu Labita oleh Super Admin
   useEffect(() => {
@@ -130,17 +132,16 @@ export default function LabitaDashboardPage() {
     }
   }, [pathname, router, authLoading, user, canEnterLabita]);
 
-  // Guard tab manajemen user & update tanam khusus Admin
+  // Guard tab manajemen user & update tanam sesuai izin menu
   useEffect(() => {
-    if (!isAdmin) {
-      if (activeTab === 'user_management') {
-        router.replace(LABITA_ROUTES.executivePengolahan);
-      }
-      if (activeTab === 'planting' && plantingSubTab === 'update') {
-        router.replace(LABITA_ROUTES.plantingRealTanam);
-      }
+    if (activeTab === 'user_management' && !canUserMgmt) {
+      const fallback = getDefaultPortalRoute(user, 'labita') || LABITA_ROUTES.executivePengolahan;
+      router.replace(fallback);
     }
-  }, [isAdmin, activeTab, plantingSubTab, router]);
+    if (activeTab === 'planting' && plantingSubTab === 'update' && !canEditPlanting) {
+      router.replace(LABITA_ROUTES.plantingRealTanam);
+    }
+  }, [canUserMgmt, canEditPlanting, user, activeTab, plantingSubTab, router]);
 
   // Dukung tombol Back / Forward browser tanpa reload
   useEffect(() => {
@@ -432,7 +433,7 @@ export default function LabitaDashboardPage() {
               selectedWilayah={selectedWilayah}
               onSelectLand={(loc) => setSelectedLandId(loc)}
               chartsData={chartsData}
-              isAdmin={isAdmin}
+              isAdmin={canEditPengolahan}
               refreshTrigger={refreshLandTrigger}
             />
           </div>
@@ -445,6 +446,7 @@ export default function LabitaDashboardPage() {
               searchQuery={searchQuery}
               onSelectLand={(loc) => setSelectedLandId(loc)}
               onEditLand={(loc) => setEditingLandId(loc)}
+              isAdmin={canEditPengolahan}
               refreshTrigger={refreshLandTrigger}
             />
           </div>
@@ -456,12 +458,12 @@ export default function LabitaDashboardPage() {
         <div className={activeTab === 'planting' ? 'space-y-8 animate-in fade-in duration-150' : 'hidden'}>
           {/* 3.1 SUB MENU: REAL TANAM NANAS */}
           <div className={plantingSubTab === 'real_tanam_nanas' ? 'space-y-8' : 'hidden'}>
-            <PlantingView />
+            <PlantingView isAdmin={canEditPlanting} />
           </div>
 
           {/* 3.2 SUB MENU: INPUT REAL TANAM & PETIK NANAS */}
           <div className={plantingSubTab === 'input_real_tanam_petik' ? 'space-y-8' : 'hidden'}>
-            <InputRealTanamPetikView />
+            <InputRealTanamPetikView isAdmin={canEditPlanting} />
           </div>
 
           {/* 3.3 SUB MENU: PROSES TANAM & SELESAI TANAM */}
@@ -472,10 +474,10 @@ export default function LabitaDashboardPage() {
             />
           </div>
 
-          {/* 3.4 SUB MENU: UPDATE TANAM (Khusus Admin) */}
-          {isAdmin && (
+          {/* 3.4 SUB MENU: UPDATE TANAM (Khusus Level Edit) */}
+          {canEditPlanting && (
             <div className={plantingSubTab === 'update' ? 'space-y-8' : 'hidden'}>
-              <QuickUpdateTanamView onDataChanged={handleSilentDataChanged} />
+              <QuickUpdateTanamView isAdmin={canEditPlanting} onDataChanged={handleSilentDataChanged} />
             </div>
           )}
         </div>

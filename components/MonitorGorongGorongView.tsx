@@ -138,7 +138,7 @@ let cachedSummaryData: any = null;
 let cachedMonitoringData: any = null;
 
 export default function MonitorGorongGorongView() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, canEditOpenCloseStatus } = useAuth();
   const [activeTableTab, setActiveTableTab] = useState<'order' | 'belum_order'>('order');
   const [selectedWilayah, setSelectedWilayah] = useState<string[]>([]);
   const [selectedStatusOpenClose, setSelectedStatusOpenClose] = useState<string[]>([]);
@@ -1455,7 +1455,7 @@ export default function MonitorGorongGorongView() {
 
   // Handler update status diameter interaktif (Open / Cek / Close)
   const handleUpdateDiameterStatus = async (lokasi: string, diameter: number, newStatus: string) => {
-    if (!isAdmin) return;
+    if (!canEditOpenCloseStatus) return;
     const normalized = (newStatus === 'Open' || newStatus === '-') ? '-' : newStatus;
     const diaKey = `d${diameter}`;
 
@@ -3477,7 +3477,7 @@ export default function MonitorGorongGorongView() {
                               )}
                             </td>
                             <td className="px-1.5 py-1 text-center border-r-2 border-b border-slate-300 dark:border-slate-700">
-                              {isAdmin ? (
+                              {canEditOpenCloseStatus ? (
                                 <select
                                   value={d40?.status === 'Close' ? 'Close' : d40?.status === 'Cek' ? 'Cek' : 'Open'}
                                   onChange={(e) => handleUpdateDiameterStatus(item.lokasi, 40, e.target.value)}
@@ -3567,7 +3567,7 @@ export default function MonitorGorongGorongView() {
                               )}
                             </td>
                             <td className={`px-1.5 py-1 text-center border-b ${dIdx !== 2 ? 'border-r-2 border-slate-300 dark:border-slate-700' : 'border-r border-slate-200 dark:border-slate-700'}`}>
-                              {isAdmin ? (
+                              {canEditOpenCloseStatus ? (
                                 <select
                                   value={d?.status === 'Close' ? 'Close' : d?.status === 'Cek' ? 'Cek' : 'Open'}
                                   onChange={(e) => {

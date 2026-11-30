@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { loadSnapshotFromFile, saveSnapshotToFile, isExcludedGorongGorongLocation, isLocationWithoutWilayah, ensureMasterSapLoaded } from '@/lib/lokasiOrderSnapshot';
+import { canEditMenu, sanitizeAllowedMenus } from '@/lib/menuAccess';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -797,24 +798,45 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    // Verifikasi Hak Akses: Hanya Admin atau Super Admin yang boleh mengubah status diameter
+    // Verifikasi Hak Akses: cookie ggf_session (prioritas DB) atau header x-user-role
     const roleHeader = request.headers.get('x-user-role');
     const cookieHeader = request.headers.get('cookie') || '';
-    let isAuthorized = roleHeader === 'admin' || roleHeader === 'super_admin';
-    if (!isAuthorized) {
-      const match = cookieHeader.match(/ggf_session=([^;]+)/);
-      if (match) {
-        try {
-          const session = JSON.parse(decodeURIComponent(match[1]));
-          if (session && (session.role === 'admin' || session.role === 'super_admin')) {
-            isAuthorized = true;
+    let isAuthorized = false;
+    let hasSessionCookie = false;
+    const match = cookieHeader.match(/ggf_session=([^;]+)/);
+    if (match) {
+      try {
+        const session = JSON.parse(decodeURIComponent(match[1]));
+        if (session) {
+          hasSessionCookie = true;
+          let actor: any = {
+            ...session,
+            allowedMenus: sanitizeAllowedMenus(session.allowedMenus),
+          };
+          if (session.id || session.name) {
+            const dbUser = await prisma.user.findFirst({
+              where: session.id ? { id: Number(session.id) } : { email: String(session.name).toLowerCase() },
+              select: { id: true, role: true, email: true, allowedMenus: true },
+            });
+            if (dbUser) {
+              actor = {
+                id: dbUser.id,
+                role: dbUser.role,
+                name: dbUser.email,
+                allowedMenus: sanitizeAllowedMenus(dbUser.allowedMenus),
+              };
+            }
           }
-        } catch {}
-      }
+          isAuthorized = canEditMenu(actor, 'gorong_gorong', 'monitor_gorong_gorong');
+        }
+      } catch {}
     }
-    if (!isAuthorized && process.env.NODE_ENV === 'production') {
+    if (!hasSessionCookie && (roleHeader === 'admin' || roleHeader === 'super_admin')) {
+      isAuthorized = true;
+    }
+    if (!isAuthorized && (hasSessionCookie || process.env.NODE_ENV === 'production')) {
       return NextResponse.json(
-        { success: false, message: 'Akses ditolak. Hanya Admin atau Super Admin yang dapat mengubah status diameter.' },
+        { success: false, message: 'Akses ditolak. Akun Anda tidak memiliki izin Edit pada Monitor Gorong-Gorong.' },
         { status: 403 }
       );
     }

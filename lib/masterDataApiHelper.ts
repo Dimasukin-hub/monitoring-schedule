@@ -1,29 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { canEditMenu, PortalKey, sanitizeAllowedMenus } from '@/lib/menuAccess';
 
 /**
- * Verifikasi hak akses Admin atau Super Admin dari cookie ggf_session (atau header x-user-role).
+ * Verifikasi hak akses edit Master Data (default Admin / Super Admin, atau custom menu level 'edit').
  */
-export function verifyAdminSession(request: NextRequest): {
+export function verifyAdminSession(
+  request: NextRequest,
+  portal: PortalKey = 'gorong_gorong'
+): {
   authorized: boolean;
   response?: NextResponse;
 } {
-  const roleHeader = request.headers.get('x-user-role')?.trim().toLowerCase();
-  if (roleHeader === 'admin' || roleHeader === 'super_admin') {
-    return { authorized: true };
-  }
-
   const cookieHeader = request.headers.get('cookie') || '';
   const match = cookieHeader.match(/ggf_session=([^;]+)/);
   if (match) {
     try {
       const session = JSON.parse(decodeURIComponent(match[1]));
-      const role = String(session?.role || '').trim().toLowerCase();
-      if (role === 'admin' || role === 'super_admin') {
-        return { authorized: true };
+      if (session) {
+        const normalizedSession = {
+          ...session,
+          allowedMenus: sanitizeAllowedMenus(session.allowedMenus),
+        };
+        if (canEditMenu(normalizedSession, portal, 'master_data')) {
+          return { authorized: true };
+        }
+        return {
+          authorized: false,
+          response: NextResponse.json(
+            {
+              success: false,
+              message: 'Akses ditolak. Akun Anda tidak memiliki izin Edit pada menu Master Data.',
+            },
+            { status: 403 }
+          ),
+        };
       }
     } catch {
       // Abaikan parse error
     }
+  }
+
+  const roleHeader = request.headers.get('x-user-role')?.trim().toLowerCase();
+  if (roleHeader === 'admin' || roleHeader === 'super_admin') {
+    return { authorized: true };
   }
 
   return {
@@ -31,7 +50,7 @@ export function verifyAdminSession(request: NextRequest): {
     response: NextResponse.json(
       {
         success: false,
-        message: 'Akses ditolak. Fitur ini hanya tersedia untuk Admin dan Super Admin.',
+        message: 'Akses ditolak. Fitur ini hanya tersedia untuk akun dengan izin Edit Master Data.',
       },
       { status: 403 }
     ),

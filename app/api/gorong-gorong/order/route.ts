@@ -1,6 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { syncLokasiOrderDatabase, deductMasterDropAsal, restoreMasterDropAsal } from '@/lib/gorongGorongSyncService';
+import {
+  canEditMenu,
+  getEffectivePortalPermissions,
+  sanitizeAllowedMenus,
+} from '@/lib/menuAccess';
+
+async function resolveGorongOrderActor(request: NextRequest) {
+  const cookieHeader = request.headers.get('cookie') || '';
+  const match = cookieHeader.match(/ggf_session=([^;]+)/);
+  if (!match) return null;
+  try {
+    const session = JSON.parse(decodeURIComponent(match[1]));
+    if (!session) return null;
+    if (session.id || session.name) {
+      const dbUser = await prisma.user.findFirst({
+        where: session.id ? { id: Number(session.id) } : { email: String(session.name).toLowerCase() },
+        select: { id: true, role: true, email: true, wilayah: true, allowedMenus: true },
+      });
+      if (dbUser) {
+        return {
+          ...session,
+          id: dbUser.id,
+          role: dbUser.role,
+          name: dbUser.email,
+          wilayah: dbUser.wilayah,
+          allowedMenus: sanitizeAllowedMenus(dbUser.allowedMenus),
+        };
+      }
+    }
+    return {
+      ...session,
+      allowedMenus: sanitizeAllowedMenus(session.allowedMenus),
+    };
+  } catch {
+    return null;
+  }
+}
 
 // GET: Ambil riwayat transaksi terkini ATAU daftar lokasi yang memiliki saldo (mode=saldo_pengirim)
 export async function GET(request: NextRequest) {
@@ -136,14 +173,16 @@ export async function POST(request: NextRequest) {
     const validJenis = ['ORDER', 'DROP', 'PASANG_MANUAL', 'PINDAH_LOKASI'];
     const validatedData = [];
 
-    // Baca sesi user dari cookie ggf_session untuk verifikasi hak akses wilayah tugas di sisi server
-    const cookieHeader = request.headers.get('cookie') || '';
-    const match = cookieHeader.match(/ggf_session=([^;]+)/);
-    let sessionUser: any = null;
-    if (match) {
-      try {
-        sessionUser = JSON.parse(decodeURIComponent(match[1]));
-      } catch (e) {}
+    // Baca sesi user dari cookie ggf_session & database untuk verifikasi izin menu & wilayah
+    const sessionUser = await resolveGorongOrderActor(request);
+    if (sessionUser && !canEditMenu(sessionUser, 'gorong_gorong', 'form_input')) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Akses ditolak: Akun Anda berstatus View Only pada menu Form Input.',
+        },
+        { status: 403 }
+      );
     }
 
     const isPrivileged = sessionUser && ['admin', 'super_admin', 'kepala_bagian_fe', 'manajer_fe', 'manajer_fm', 'manajer_osd'].includes(sessionUser.role);
@@ -195,7 +234,10 @@ export async function POST(request: NextRequest) {
       }
 
       const isPindah = cleanJenis === 'PINDAH_LOKASI' || (cleanJenis === 'DROP' && !!it.lokasiAsal);
-      if (['USER_WILAYAH', 'MANDOR_WILAYAH'].includes(it.userRole) && cleanJenis !== 'PASANG_MANUAL' && !isPindah) {
+      const isMandorActor =
+        ['USER_WILAYAH', 'MANDOR_WILAYAH'].includes(it.userRole) ||
+        ['user_wilayah', 'user'].includes(String(sessionUser?.role || '').toLowerCase());
+      if (isMandorActor && cleanJenis !== 'PASANG_MANUAL' && !isPindah) {
         return NextResponse.json(
           {
             success: false,
@@ -205,7 +247,10 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (['USER_FE', 'VERIFIKATOR_FE'].includes(it.userRole) && cleanJenis !== 'DROP') {
+      const isVerifikatorActor =
+        ['USER_FE', 'VERIFIKATOR_FE'].includes(it.userRole) ||
+        String(sessionUser?.role || '').toLowerCase() === 'user_fe';
+      if (isVerifikatorActor && cleanJenis !== 'DROP') {
         return NextResponse.json(
           {
             success: false,
@@ -1144,14 +1189,20 @@ export async function PUT(request: NextRequest) {
 
     const autoWil = mLoc.strucPlant || body.wilayah || existing.wilayah || 'AW01';
 
-    // Verifikasi hak akses wilayah di sisi server untuk edit transaksi
-    const cookieHeader = request.headers.get('cookie') || '';
-    const match = cookieHeader.match(/ggf_session=([^;]+)/);
-    let sessionUser: any = null;
-    if (match) {
-      try {
-        sessionUser = JSON.parse(decodeURIComponent(match[1]));
-      } catch (e) {}
+    // Verifikasi hak akses edit & wilayah di sisi server
+    const sessionUser = await resolveGorongOrderActor(request);
+    if (
+      sessionUser &&
+      (!canEditMenu(sessionUser, 'gorong_gorong', 'form_input') ||
+        !getEffectivePortalPermissions(sessionUser, 'gorong_gorong').canEditTransactions)
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Akses Ditolak: Akun Anda tidak memiliki izin Edit riwayat transaksi.',
+        },
+        { status: 403 }
+      );
     }
 
     const isPrivileged = sessionUser && ['admin', 'super_admin', 'kepala_bagian_fe', 'manajer_fe', 'manajer_fm', 'manajer_osd'].includes(sessionUser.role);
@@ -1268,14 +1319,20 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    // Verifikasi hak akses wilayah di sisi server untuk delete transaksi
-    const cookieHeader = request.headers.get('cookie') || '';
-    const match = cookieHeader.match(/ggf_session=([^;]+)/);
-    let sessionUser: any = null;
-    if (match) {
-      try {
-        sessionUser = JSON.parse(decodeURIComponent(match[1]));
-      } catch (e) {}
+    // Verifikasi hak akses hapus & wilayah di sisi server
+    const sessionUser = await resolveGorongOrderActor(request);
+    if (
+      sessionUser &&
+      (!canEditMenu(sessionUser, 'gorong_gorong', 'form_input') ||
+        !getEffectivePortalPermissions(sessionUser, 'gorong_gorong').canDeleteTransactions)
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Akses Ditolak: Akun Anda tidak memiliki izin Hapus riwayat transaksi.',
+        },
+        { status: 403 }
+      );
     }
 
     const isPrivileged = sessionUser && ['admin', 'super_admin', 'kepala_bagian_fe', 'manajer_fe', 'manajer_fm', 'manajer_osd'].includes(sessionUser.role);

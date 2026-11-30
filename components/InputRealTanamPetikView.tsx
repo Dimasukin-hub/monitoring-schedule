@@ -85,7 +85,8 @@ export default function InputRealTanamPetikView({
   isAdmin: propIsAdmin,
   onDataChanged,
 }: InputRealTanamPetikViewProps = {}) {
-  const { isAdmin: authIsAdmin } = useAuth();
+  const { canEditMenuAccess } = useAuth();
+  const authIsAdmin = canEditMenuAccess('labita', 'planting');
   const isAdmin = propIsAdmin !== undefined ? propIsAdmin : authIsAdmin;
 
   const [data, setData] = useState<TransactionItem[]>([]);

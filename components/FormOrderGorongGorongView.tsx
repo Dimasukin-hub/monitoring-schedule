@@ -64,6 +64,7 @@ export default function FormOrderGorongGorongView() {
     isMandorWilayah,
     isUserFE,
     isFormInputViewOnly,
+    getPortalPermissions,
     roleDisplayName,
   } = useAuth();
 
@@ -698,11 +699,10 @@ export default function FormOrderGorongGorongView() {
     })
     .slice(0, 15);
 
-  // Hak Akses Aksi Riwayat Transaksi:
-  // 1. Edit: Khusus Admin dan Super Admin
-  const canEditTrx = !isFormInputViewOnly && (isAdmin || isSuperAdmin);
-  // 2. Hapus: Disembunyikan untuk TK Verifikator FE dan Mandor Wilayah
-  const canDeleteTrx = !isFormInputViewOnly && !isTKVerifikatorFE && !isMandorWilayah && (isAdmin || isSuperAdmin || isKepalaWilayah);
+  // Hak Akses Aksi Riwayat Transaksi (default role + pengecualian per akun dari Super Admin):
+  const portalPerms = getPortalPermissions('gorong_gorong');
+  const canEditTrx = !isFormInputViewOnly && portalPerms.canEditTransactions;
+  const canDeleteTrx = !isFormInputViewOnly && portalPerms.canDeleteTransactions;
   // Kolom Aksi hanya tampil jika user memiliki hak Edit atau Hapus
   const canShowActionColumn = canEditTrx || canDeleteTrx;
 
@@ -866,7 +866,7 @@ export default function FormOrderGorongGorongView() {
 
   // Delete Handler
   const handleDeleteTrx = async (id: number) => {
-    if (isFormInputViewOnly || isTKVerifikatorFE || isMandorWilayah) {
+    if (!canDeleteTrx) {
       setNotification({
         type: 'error',
         message: 'Anda tidak memiliki izin untuk menghapus data riwayat transaksi.',

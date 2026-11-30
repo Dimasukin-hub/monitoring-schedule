@@ -182,7 +182,8 @@ export default function ListStokLahanView({
   chartsData,
   isAdmin: propIsAdmin,
 }: ListStokLahanViewProps) {
-  const { isAdmin: authIsAdmin } = useAuth();
+  const { canEditMenuAccess } = useAuth();
+  const authIsAdmin = canEditMenuAccess('labita', 'pengolahan_lahan_bibit_tanam');
   const isAdmin = propIsAdmin !== undefined ? propIsAdmin : authIsAdmin;
 
   const [activeCategory, setActiveCategory] = useState<string>(initialCategory);

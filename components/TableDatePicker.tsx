@@ -96,8 +96,10 @@ export default function TableDatePicker({
   formatDisplay = 'short',
   disabled,
 }: TableDatePickerProps) {
-  const { isAdmin } = useAuth();
-  const isDisabled = disabled !== undefined ? disabled : !isAdmin;
+  const { canEditMenuAccess } = useAuth();
+  const canEditLabita =
+    canEditMenuAccess('labita', 'pengolahan_lahan_bibit_tanam') || canEditMenuAccess('labita', 'planting');
+  const isDisabled = disabled !== undefined ? disabled : !canEditLabita;
   const [isOpen, setIsOpen] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
 

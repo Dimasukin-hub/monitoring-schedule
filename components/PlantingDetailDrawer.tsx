@@ -82,7 +82,8 @@ export default function PlantingDetailDrawer({
   isAdmin: propIsAdmin,
   onTransactionSaved,
 }: PlantingDetailDrawerProps) {
-  const { isAdmin: authIsAdmin } = useAuth();
+  const { canEditMenuAccess } = useAuth();
+  const authIsAdmin = canEditMenuAccess('labita', 'planting');
   const isAdmin = propIsAdmin !== undefined ? propIsAdmin : authIsAdmin;
 
   const [data, setData] = useState<ApiResponse | null>(null);

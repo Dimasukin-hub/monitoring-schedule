@@ -21,7 +21,8 @@ const WILAYAH_LIST = ['AW01', 'AW02', 'AW03', 'AW04', 'AW05', 'AW06', 'AW07'];
 const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
 
 export default function MasterDataPasangManualView() {
-  const { isAdmin } = useAuth();
+  const { canEditMenuAccess } = useAuth();
+  const isAdmin = canEditMenuAccess('gorong_gorong', 'master_data');
   const [dataList, setDataList] = useState<any[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [page, setPage] = useState<number>(1);

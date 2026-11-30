@@ -27,7 +27,9 @@ let cachedTotalCount = 0;
 let cachedTotalPages = 1;
 
 export default function MasterWaterloggingView() {
-  const { canUploadMasterData, isAdmin } = useAuth();
+  const { canEditMenuAccess } = useAuth();
+  const canUploadMasterData = canEditMenuAccess('gorong_gorong', 'master_data');
+  const isAdmin = canUploadMasterData;
   const [dataList, setDataList] = useState<any[]>(cachedWaterloggingList);
   const [totalCount, setTotalCount] = useState<number>(cachedTotalCount);
   const [page, setPage] = useState<number>(1);

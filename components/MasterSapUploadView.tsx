@@ -39,7 +39,9 @@ let cachedTotalCount = 0;
 let cachedTotalPages = 1;
 
 export default function MasterSapUploadView() {
-  const { user, canUploadMasterData, isAdmin } = useAuth();
+  const { user, canEditMenuAccess } = useAuth();
+  const canUploadMasterData = canEditMenuAccess('gorong_gorong', 'master_data');
+  const isAdmin = canUploadMasterData;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [dataList, setDataList] = useState<any[]>(cachedSapList);

@@ -121,7 +121,8 @@ export default function PlantingView({
   onDataChanged,
   isActive,
 }: PlantingViewProps) {
-  const { isAdmin: authIsAdmin } = useAuth();
+  const { canEditMenuAccess } = useAuth();
+  const authIsAdmin = canEditMenuAccess('labita', 'planting');
   const isAdmin = propIsAdmin !== undefined ? propIsAdmin : authIsAdmin;
 
   const { theme } = useTheme();

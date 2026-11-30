@@ -64,8 +64,8 @@ function InlineCell({
   disabled,
   allowNull = false,
 }: InlineCellProps) {
-  const { isAdmin } = useAuth();
-  const isDisabled = disabled !== undefined ? disabled : !isAdmin;
+  const { canEditMenuAccess } = useAuth();
+  const isDisabled = disabled !== undefined ? disabled : !canEditMenuAccess('labita', 'pengolahan_lahan_bibit_tanam');
   const [isEditing, setIsEditing] = useState(false);
   const [val, setVal] = useState(value !== null && value !== undefined ? String(value) : '');
   const inputRef = useRef<HTMLInputElement | HTMLSelectElement>(null);
@@ -631,7 +631,8 @@ export default function LandTable({
   selectedPeriod,
   searchQuery,
 }: LandTableProps) {
-  const { isAdmin: authIsAdmin } = useAuth();
+  const { canEditMenuAccess } = useAuth();
+  const authIsAdmin = canEditMenuAccess('labita', 'pengolahan_lahan_bibit_tanam');
   const isAdmin = propIsAdmin !== undefined ? propIsAdmin : authIsAdmin;
 
   const [lands, setLands] = useState<any[]>([]);
