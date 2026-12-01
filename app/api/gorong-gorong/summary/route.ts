@@ -75,6 +75,7 @@ export async function GET(request: NextRequest) {
       prisma.lokasiOrderGorongGorong.findMany({}),
       prisma.masterDataOrderGorongGorong.findMany({
         select: {
+          transaksiId: true,
           lokasi: true,
           wilayah: true,
           tanggal: true,
@@ -376,6 +377,17 @@ export async function GET(request: NextRequest) {
     // 5. % Pemasangan: Status Open per Diameter
     // =========================================================================
 
+    // Catat ID transaksi yang sudah tersinkron ke tabel Master agar tidak dihitung ganda
+    const linkedOrderTrxIds = new Set<number>(
+      allMasterDataOrder.map((o) => o.transaksiId).filter((id): id is number => typeof id === 'number')
+    );
+    const linkedDropTrxIds = new Set<number>(
+      allMasterDataDrop.map((d) => d.transaksiId).filter((id): id is number => typeof id === 'number')
+    );
+    const linkedManualTrxIds = new Set<number>(
+      allMasterDataManual.map((m) => m.transaksiId).filter((id): id is number => typeof id === 'number')
+    );
+
     // 1. Card Total Order (Dinamis dari Master Data Order sesuai Tahun & Diameter aktif)
     let orderYearly = 0;
     let totalOrderAllMaster = 0;
@@ -396,9 +408,9 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Tambahkan transaksi ORDER dinamis dari form input (allTrx)
+    // Tambahkan hanya transaksi ORDER yang belum masuk ke MasterDataOrderGorongGorong (hindari double counting)
     for (const trx of allTrx) {
-      if (trx.jenisTransaksi !== 'ORDER') continue;
+      if (trx.jenisTransaksi !== 'ORDER' || linkedOrderTrxIds.has(trx.id)) continue;
       if (wilayah && wilayah !== 'ALL') {
         const wList = wilayah.split(',').map((w) => w.trim().toUpperCase()).filter(Boolean);
         const tWil = (trx.wilayah || '').toUpperCase();
@@ -680,11 +692,17 @@ export async function GET(request: NextRequest) {
       if (qty <= 0) continue;
 
       if (trx.jenisTransaksi === 'ORDER') {
-        monthlyData[mIdx].order += qty;
+        if (!linkedOrderTrxIds.has(trx.id)) {
+          monthlyData[mIdx].order += qty;
+        }
       } else if (trx.jenisTransaksi === 'DROP') {
-        monthlyData[mIdx].drop += qty;
+        if (!linkedDropTrxIds.has(trx.id)) {
+          monthlyData[mIdx].drop += qty;
+        }
       } else if (trx.jenisTransaksi === 'PASANG_MANUAL') {
-        monthlyData[mIdx].pasangManual += qty;
+        if (!linkedManualTrxIds.has(trx.id)) {
+          monthlyData[mIdx].pasangManual += qty;
+        }
         trxManualByMonth[mIdx] += qty;
       }
     }
@@ -845,11 +863,26 @@ export async function GET(request: NextRequest) {
         if (isPetakClosed) continue;
 
         const tData = trxByLok[lok] || { orders: [], drops: [], manuals: [] };
+        const ordM = masterOrderMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
+        const drpM = masterDropMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
+        const manM = masterManualMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
+        const sapM = lokasiSapMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
 
-        const ord = (dia === 40 ? (row.orderD40 || 0) : dia === 60 ? (row.orderD60 || 0) : dia === 80 ? (row.orderD80 || 0) : (row.orderD100 || 0)) + getTrxSum(tData.orders, dia);
-        const drp = (dia === 40 ? (row.dropD40 || 0) : dia === 60 ? (row.dropD60 || 0) : dia === 80 ? (row.dropD80 || 0) : (row.dropD100 || 0)) + getTrxSum(tData.drops, dia);
-        const pman = (dia === 40 ? (row.pasangManD40 || 0) : dia === 60 ? (row.pasangManD60 || 0) : dia === 80 ? (row.pasangManD80 || 0) : (row.pasangManD100 || 0)) + getTrxSum(tData.manuals, dia);
-        const psap = dia === 40 ? (row.pasangSapD40 || 0) : dia === 60 ? (row.pasangSapD60 || 0) : dia === 80 ? (row.pasangSapD80 || 0) : (row.pasangSapD100 || 0);
+        const pickDia = (m: { d40: number; d60: number; d80: number; d100: number }) =>
+          dia === 40 ? m.d40 : dia === 60 ? m.d60 : dia === 80 ? m.d80 : m.d100;
+
+        const ord = masterOrderMap.has(lok)
+          ? pickDia(ordM)
+          : (dia === 40 ? (row.orderD40 || 0) : dia === 60 ? (row.orderD60 || 0) : dia === 80 ? (row.orderD80 || 0) : (row.orderD100 || 0)) + getTrxSum(tData.orders, dia);
+        const drp = masterDropMap.has(lok)
+          ? pickDia(drpM)
+          : (dia === 40 ? (row.dropD40 || 0) : dia === 60 ? (row.dropD60 || 0) : dia === 80 ? (row.dropD80 || 0) : (row.dropD100 || 0)) + getTrxSum(tData.drops, dia);
+        const pman = masterManualMap.has(lok)
+          ? pickDia(manM)
+          : (dia === 40 ? (row.pasangManD40 || 0) : dia === 60 ? (row.pasangManD60 || 0) : dia === 80 ? (row.pasangManD80 || 0) : (row.pasangManD100 || 0)) + getTrxSum(tData.manuals, dia);
+        const psap = lokasiSapMap.has(lok)
+          ? pickDia(sapM)
+          : (dia === 40 ? (row.pasangSapD40 || 0) : dia === 60 ? (row.pasangSapD60 || 0) : dia === 80 ? (row.pasangSapD80 || 0) : (row.pasangSapD100 || 0));
         const status = dia === 40 ? row.statusD40 : dia === 60 ? row.statusD60 : dia === 80 ? row.statusD80 : row.statusD100;
         const st = (status || '-').trim().toLowerCase();
         const isOpen = st === 'open' || st === '-';
