@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { revertTransactionImpact } from '@/app/api/gorong-gorong/order/route';
+import { computeGorongPrioritas } from '@/lib/gorongGorongPriority';
 
 /**
  * Memastikan semua data transaksi dari tabel induk TransaksiGorongGorong
@@ -708,32 +709,17 @@ export async function syncLokasiOrderDatabase() {
       const tglDropD40Str = lastDrop40Date ? formatToISO(lastDrop40Date) : null;
       const tglOrderStr = ord.minDate ? (formatToISO(ord.minDate) || '-') : (trx.orders[0]?.tanggal ? (formatToISO(new Date(trx.orders[0].tanggal)) || '-') : '-');
 
-      // Evaluasi Prioritas Otomatis
-      let prioritas = '';
+      // Evaluasi Prioritas Otomatis (tanpa Prioritas 5)
       const totalDropNow = dropD40 + dropD60 + dropD80 + dropD100;
       const totalOrderNow = orderD40 + orderD60 + orderD80 + orderD100;
-      const hasDropAny = totalDropNow > 0 || dropD40 > 0;
-      const pctDropTotal = totalOrderNow > 0 ? (totalDropNow / totalOrderNow) * 100 : (totalDropNow > 0 ? 100 : 0);
-      const isDropAbove50 = pctDropTotal > 50;
-
-      const isFC = m?.status === 'FC' || m?.status?.endsWith('FC');
       const landAktStr = landAktMap.get(lok) || '-';
-      const isSchedule1 = landAktStr.includes('24.Sls Tanam') || landAktStr.toLowerCase().includes('selesai tanam') || landAktStr.includes('23.Proses Tanam');
-      const isSchedule2 = landAktStr.includes('22.Jalan & Saluran') || landAktStr.includes('22.JALAN & SAL') || landAktStr.includes('Jln&Sal') || landAktStr.includes('Exmini') || landAktStr.includes('SS1') || landAktStr.includes('Subsoiler') || landAktStr.includes('Ridger');
-
-      if (statusAll !== 'Close') {
-        if (isFC || isSchedule1) {
-          prioritas = isDropAbove50 ? '4' : '1';
-        } else if (isSchedule2) {
-          prioritas = hasDropAny ? '3' : '2';
-        } else if (orderD40 === 0) {
-          prioritas = '-';
-        } else {
-          prioritas = '5';
-        }
-      } else {
-        prioritas = '-';
-      }
+      const prioritas = computeGorongPrioritas({
+        statusAll,
+        statusTanaman: m?.status || '-',
+        aktBk: landAktStr,
+        totalOrder: totalOrderNow,
+        totalDrop: totalDropNow,
+      });
 
       // Cek apakah petak ini sudah di-Close secara administratif (tidak boleh di-override oleh auto-sync)
       const isAdminClosed =

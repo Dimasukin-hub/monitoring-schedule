@@ -601,7 +601,7 @@ export default function MonitorGorongGorongView() {
         <span
           role="button"
           tabIndex={0}
-          title={field === 'tanggalOrder' ? 'Oldest ke Newest (Naik)' : field === 'prioritas' ? 'Prioritas 1-5 (Naik)' : 'Urutkan Naik (A-Z / Kecil-Besar)'}
+          title={field === 'tanggalOrder' ? 'Oldest ke Newest (Naik)' : field === 'prioritas' ? 'Prioritas 1-4 (Naik)' : 'Urutkan Naik (A-Z / Kecil-Besar)'}
           onClick={(e) => {
             e.stopPropagation();
             handleSort(field, 'asc');
@@ -619,7 +619,7 @@ export default function MonitorGorongGorongView() {
         <span
           role="button"
           tabIndex={0}
-          title={field === 'tanggalOrder' ? 'Newest ke Oldest (Turun)' : field === 'prioritas' ? 'Prioritas 5-1 (Turun)' : 'Urutkan Turun (Z-A / Besar-Kecil)'}
+          title={field === 'tanggalOrder' ? 'Newest ke Oldest (Turun)' : field === 'prioritas' ? 'Prioritas 4-1 (Turun)' : 'Urutkan Turun (Z-A / Besar-Kecil)'}
           onClick={(e) => {
             e.stopPropagation();
             handleSort(field, 'desc');
@@ -1056,7 +1056,7 @@ export default function MonitorGorongGorongView() {
       );
     }
 
-    const prioOrder: Record<string, number> = { '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '-': 6, '': 7 };
+    const prioOrder: Record<string, number> = { '1': 1, '2': 2, '3': 3, '4': 4, '-': 5, '': 6 };
 
     const sorted = [...list].sort((a: any, b: any) => {
       // Sort kolom kustom jika user mengklik header spesifik
@@ -1200,7 +1200,7 @@ export default function MonitorGorongGorongView() {
 
       // Default Locked Multi-Tier Sort Hierarchy Sesuai Aturan Sistem:
       // 0. Status Open di atas, Status Close di urutan paling bawah antrian
-      // 1. Prioritas urutan dari 1 (1, 2, 3, 4, 5, -, '')
+      // 1. Prioritas urutan dari 1 (1, 2, 3, 4, -, '')
       // 2. Akt. BK dari urutan angka paling besar (descending)
       // 3. Umur Bulan urutan angka paling besar (descending)
       // 4. Status Tanaman urutan A-Z (ascending)
@@ -1574,7 +1574,7 @@ export default function MonitorGorongGorongView() {
       case '1':
         return (
           <span
-            title="Prioritas 1: FC (Kritis, belum ada drop)"
+            title="Prioritas 1: Rotary FH2 / Ridger / Jalan & Saluran s/d Selesai Tanam, FC, ST (Drop <= 50%)"
             className="inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-black bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 shadow-2xs"
           >
             1
@@ -1583,7 +1583,7 @@ export default function MonitorGorongGorongView() {
       case '2':
         return (
           <span
-            title="Prioritas 2: Jalan & Saluran (Tinggi, belum ada drop)"
+            title="Prioritas 2: MB 5 BTR s/d Finishing Rotary / Rotary FH1 (Drop <= 50%)"
             className="inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-black bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-2xs"
           >
             2
@@ -1592,7 +1592,7 @@ export default function MonitorGorongGorongView() {
       case '3':
         return (
           <span
-            title="Prioritas 3: Jalan & Saluran (Sedang, sudah ada drop)"
+            title="Prioritas 3: MB 5 BTR s/d Finishing Rotary / Rotary FH1 (Drop > 50%)"
             className="inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-black bg-yellow-500/15 text-yellow-700 dark:text-yellow-400 border border-yellow-500/30 shadow-2xs"
           >
             3
@@ -1601,19 +1601,10 @@ export default function MonitorGorongGorongView() {
       case '4':
         return (
           <span
-            title="Prioritas 4: FC (Selesai Tanam, sudah ada drop)"
+            title="Prioritas 4: Rotary FH2 / Ridger / Jalan & Saluran s/d Selesai Tanam, FC, ST (Drop > 50%)"
             className="inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-black bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 shadow-2xs"
           >
             4
-          </span>
-        );
-      case '5':
-        return (
-          <span
-            title="Prioritas 5: Masih proses tanam belum FC"
-            className="inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-2xs"
-          >
-            5
           </span>
         );
       case '':
@@ -3034,7 +3025,7 @@ export default function MonitorGorongGorongView() {
                   <span>Semua Prioritas</span>
                   {selectedPrioritas.length === 0 && <Check className="w-3.5 h-3.5 text-[#00873D] shrink-0 stroke-[2.5]" />}
                 </button>
-                {['1', '2', '3', '4', '5'].map((prio) => {
+                {['1', '2', '3', '4'].map((prio) => {
                   const isSelected = selectedPrioritas.includes(prio);
                   return (
                     <button
@@ -3388,7 +3379,7 @@ export default function MonitorGorongGorongView() {
                   <th
                     rowSpan={2}
                     onClick={() => handleSort('prioritas')}
-                    title="Urutkan Prioritas 1-5"
+                    title="Urutkan Prioritas 1-4"
                     className="sticky top-0 left-auto lg:left-[765px] z-30 lg:z-40 bg-slate-100 dark:bg-slate-800 border-r-2 border-b border-slate-300 dark:border-slate-700 shadow-none lg:shadow-[2px_0_4px_-1px_rgba(0,0,0,0.12)] w-[70px] min-w-[70px] max-w-[70px] px-1 py-2 cursor-pointer select-none text-center font-bold"
                   >
                     <div className="inline-flex items-center justify-center gap-1">

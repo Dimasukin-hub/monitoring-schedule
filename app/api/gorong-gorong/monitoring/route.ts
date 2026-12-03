@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { loadSnapshotFromFile, saveSnapshotToFile, isExcludedGorongGorongLocation, isLocationWithoutWilayah, ensureMasterSapLoaded } from '@/lib/lokasiOrderSnapshot';
 import { canEditMenu, sanitizeAllowedMenus } from '@/lib/menuAccess';
+import { computeGorongPrioritas } from '@/lib/gorongGorongPriority';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -554,32 +555,16 @@ export async function GET(request: NextRequest) {
         ? Math.round(d40Order / luas)
         : null;
 
-      // Evaluasi Prioritas & Transisi Otomatis
-      let prioritas = snap?.prioritas || '';
+      // Evaluasi Prioritas & Transisi Otomatis (tanpa Prioritas 5)
       const totalDropNow = totalDropSemua;
       const totalOrderNow = totalOrderSemua;
-      const d40DropNow = diameterDetails['d40']?.drop || 0;
-      const hasDropAny = totalDropNow > 0 || d40DropNow > 0;
-      const pctDropTotal = totalOrderNow > 0 ? (totalDropNow / totalOrderNow) * 100 : (totalDropNow > 0 ? 100 : 0);
-      const isDropAbove50 = pctDropTotal > 50;
-
-      const isFC = statusTanaman === 'FC' || statusTanaman?.endsWith('FC');
-      const isSchedule1 = aktBk.includes('24.Sls Tanam') || aktBk.toLowerCase().includes('selesai tanam') || aktBk.includes('23.Proses Tanam');
-      const isSchedule2 = aktBk.includes('22.Jalan & Saluran') || aktBk.includes('22.JALAN & SAL') || aktBk.includes('Jln&Sal') || aktBk.includes('Exmini') || aktBk.includes('SS1') || aktBk.includes('Subsoiler') || aktBk.includes('Ridger');
-
-      if (statusAll === 'Close') {
-        prioritas = '-';
-      } else if (prioritas === '1' || prioritas === '4' || (isFC || isSchedule1)) {
-        prioritas = isDropAbove50 ? '4' : '1';
-      } else if (prioritas === '2' || prioritas === '3' || isSchedule2) {
-        prioritas = hasDropAny ? '3' : '2';
-      } else if (!prioritas || prioritas === '' || prioritas === '-') {
-        if (d40Order === null || d40Order === undefined || d40Order === 0) {
-          prioritas = '-';
-        } else {
-          prioritas = '5';
-        }
-      }
+      const prioritas = computeGorongPrioritas({
+        statusAll,
+        statusTanaman,
+        aktBk,
+        totalOrder: totalOrderNow,
+        totalDrop: totalDropNow,
+      });
 
       listLokasiOrder.push({
         lokasi: lok,
@@ -614,7 +599,7 @@ export async function GET(request: NextRequest) {
 
     // Locked Multi-tier Sort pada List Lokasi Order:
     // 0. Status Open di atas, Status Close di urutan paling bawah
-    // 1. Prioritas urutan dari 1 (1, 2, 3, 4, 5, -, '')
+    // 1. Prioritas urutan dari 1 (1, 2, 3, 4, -, '')
     // 2. Akt. BK dari urutan angka paling besar (descending)
     // 3. Umur Bulan urutan angka paling besar (descending)
     // 4. Status Tanaman urutan A-Z (ascending)
@@ -627,7 +612,7 @@ export async function GET(request: NextRequest) {
       const isCloseB = (b.statusAll || '').trim().toLowerCase() === 'close';
       if (isCloseA !== isCloseB) return isCloseA ? 1 : -1;
 
-      const prioOrder: Record<string, number> = { '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '-': 6, '': 7 };
+      const prioOrder: Record<string, number> = { '1': 1, '2': 2, '3': 3, '4': 4, '-': 5, '': 6 };
       const pA = prioOrder[a.prioritas] ?? 99;
       const pB = prioOrder[b.prioritas] ?? 99;
       if (pA !== pB) return pA - pB;

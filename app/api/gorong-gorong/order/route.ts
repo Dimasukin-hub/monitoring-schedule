@@ -563,16 +563,16 @@ export async function POST(request: NextRequest) {
 
             const pctDrop = totOrd > 0 ? (totDrp / totOrd) * 100 : (totDrp > 0 ? 100 : 0);
 
-            // Transisi prioritas operasional baru:
+            // Transisi prioritas operasional baru (tanpa Prioritas 5):
             // Jika petak sudah Close -> prioritas wajib '-'
-            // P1 -> P4 jika drop > 50% (jika drop <= 50% tetap P1)
-            // P2 -> P3 jika sudah drop
+            // Kelompok 1: P1 (<= 50% drop) <-> P4 (> 50% drop)
+            // Kelompok 2: P2 (<= 50% drop) <-> P3 (> 50% drop)
             if ((existingLokasiOrder.statusAll || '').trim().toLowerCase() === 'close') {
               updateData.prioritas = '-';
             } else if (existingLokasiOrder.prioritas === '1' || existingLokasiOrder.prioritas === '4') {
               updateData.prioritas = pctDrop > 50 ? '4' : '1';
-            } else if (existingLokasiOrder.prioritas === '2') {
-              updateData.prioritas = '3';
+            } else if (existingLokasiOrder.prioritas === '2' || existingLokasiOrder.prioritas === '3') {
+              updateData.prioritas = pctDrop > 50 ? '3' : '2';
             }
           } else if (d.jenisTransaksi === 'ORDER') {
             if (d.qtyD40 > 0) updateData.orderD40 = (existingLokasiOrder.orderD40 || 0) + d.qtyD40;

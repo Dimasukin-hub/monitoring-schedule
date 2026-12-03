@@ -88,10 +88,25 @@ function parseExcelDate(val: any): string | null {
       const [d, m, y] = trimmed.split('-');
       return `${y}-${m}-${d}`;
     }
+    if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(trimmed)) {
+      const [d, m, y] = trimmed.split('/');
+      return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    }
     const d = new Date(trimmed);
     return toISO(d);
   }
   return null;
+}
+
+function parseExcelDateToUTCDate(val: any): Date | null {
+  const iso = parseExcelDate(val);
+  if (!iso) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    const dt = new Date(`${iso}T00:00:00.000Z`);
+    return isNaN(dt.getTime()) ? null : dt;
+  }
+  const dt = new Date(iso);
+  return isNaN(dt.getTime()) ? null : dt;
 }
 
 function cleanStr(val: any): string {
@@ -1217,22 +1232,7 @@ export async function syncMasterDataOrderFromWorkbook(
     const keterangan = ketVal ? String(ketVal).trim() : null;
 
     const rawDate = getCellVal(r, cTanggal);
-    let tanggal: Date | null = null;
-    if (rawDate) {
-      if (rawDate instanceof Date) {
-        tanggal = isNaN(rawDate.getTime()) ? null : rawDate;
-      } else {
-        const num = Number(rawDate);
-        if (!isNaN(num) && num > 20000 && num < 70000) {
-          const utcDays = num - 25569;
-          const d = new Date(Math.round(utcDays * 86400 * 1000));
-          if (!isNaN(d.getTime())) tanggal = d;
-        } else if (typeof rawDate === 'string') {
-          const d = new Date(rawDate.trim());
-          if (!isNaN(d.getTime())) tanggal = d;
-        }
-      }
-    }
+    const tanggal = parseExcelDateToUTCDate(rawDate);
 
     const d40 = cleanNumberQty(getCellVal(r, cD40));
     const d60 = cleanNumberQty(getCellVal(r, cD60));
@@ -1431,20 +1431,7 @@ export async function syncMasterDataDropFromWorkbook(
     const strDate = String(rawDate).trim().toLowerCase();
     if (strDate === 'x' || strDate.includes('x')) continue;
 
-    let tanggal: Date | null = null;
-    if (rawDate instanceof Date) {
-      tanggal = isNaN(rawDate.getTime()) ? null : rawDate;
-    } else {
-      const num = Number(rawDate);
-      if (!isNaN(num) && num > 20000 && num < 70000) {
-        const utcDays = num - 25569;
-        const d = new Date(Math.round(utcDays * 86400 * 1000));
-        if (!isNaN(d.getTime())) tanggal = d;
-      } else if (typeof rawDate === 'string') {
-        const d = new Date(rawDate.trim());
-        if (!isNaN(d.getTime())) tanggal = d;
-      }
-    }
+    const tanggal = parseExcelDateToUTCDate(rawDate);
 
     if (!tanggal) continue;
 
@@ -1655,23 +1642,7 @@ export async function syncMasterDataPindahFromWorkbook(
     }
 
     const rawDate = getCellVal(r, cTanggal);
-    let tanggal: Date | null = null;
-    if (rawDate) {
-      if (rawDate instanceof Date) {
-        tanggal = isNaN(rawDate.getTime()) ? null : rawDate;
-      } else {
-        const num = Number(rawDate);
-        if (!isNaN(num) && num > 20000 && num < 70000) {
-          const utcDays = num - 25569;
-          const d = new Date(Math.round(utcDays * 86400 * 1000));
-          if (!isNaN(d.getTime())) tanggal = d;
-        } else if (typeof rawDate === 'string') {
-          const d = new Date(rawDate.trim());
-          if (!isNaN(d.getTime())) tanggal = d;
-        }
-      }
-    }
-    if (!tanggal) tanggal = new Date();
+    const tanggal = parseExcelDateToUTCDate(rawDate) ?? new Date();
 
     const d40 = cleanNumberQty(getCellVal(r, cD40));
     const d60 = cleanNumberQty(getCellVal(r, cD60));
