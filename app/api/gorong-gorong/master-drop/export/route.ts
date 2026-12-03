@@ -68,10 +68,12 @@ export async function GET(request: NextRequest) {
       { header: 'Lokasi', key: 'lokasi', width: 12 },
       { header: 'Wilayah', key: 'wilayah', width: 12 },
       { header: 'Tanggal', key: 'tanggal', width: 14 },
+      { header: 'Tgl Masuk Sistem', key: 'tglMasukSistem', width: 16 },
       { header: 'Ø40 (pcs)', key: 'diameter40', width: 12 },
       { header: 'Ø60 (pcs)', key: 'diameter60', width: 12 },
       { header: 'Ø80 (pcs)', key: 'diameter80', width: 12 },
       { header: 'Ø100 (pcs)', key: 'diameter100', width: 12 },
+      { header: 'Nama Penginput', key: 'namaPenginput', width: 18 },
     ];
 
     const headerRow = worksheet.getRow(1);
@@ -92,6 +94,18 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    const formatWibDate = (dt?: Date | null) =>
+      dt
+        ? new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Jakarta',
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          })
+            .format(new Date(dt))
+            .replace(/\//g, '-')
+        : '-';
+
     records.forEach((row, idx) => {
       const tglStr = row.tanggal
         ? `${String(row.tanggal.getUTCDate()).padStart(2, '0')}-${String(row.tanggal.getUTCMonth() + 1).padStart(2, '0')}-${row.tanggal.getUTCFullYear()}`
@@ -101,16 +115,18 @@ export async function GET(request: NextRequest) {
         lokasi: row.lokasi,
         wilayah: row.wilayah || '-',
         tanggal: tglStr,
+        tglMasukSistem: formatWibDate(row.createdAt),
         diameter40: row.diameter40,
         diameter60: row.diameter60,
         diameter80: row.diameter80,
         diameter100: row.diameter100,
+        namaPenginput: row.namaPenginput || '-',
       });
       r.height = 20;
       r.eachCell((cell, colNum) => {
         cell.alignment = {
           vertical: 'middle',
-          horizontal: [1, 2, 3, 4].includes(colNum) ? 'center' : 'right',
+          horizontal: [1, 2, 3, 4, 5, 10].includes(colNum) ? 'center' : 'right',
         };
         cell.font = { size: 9 };
         cell.border = {

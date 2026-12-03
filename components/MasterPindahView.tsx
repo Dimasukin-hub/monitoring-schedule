@@ -520,6 +520,7 @@ export default function MasterPindahView() {
                 <th className="py-3 px-3 text-center border-r border-slate-200/80 dark:border-slate-700/80">Ø60</th>
                 <th className="py-3 px-3 text-center border-r border-slate-200/80 dark:border-slate-700/80">Ø80</th>
                 <th className="py-3 px-3 text-center border-r border-slate-200/80 dark:border-slate-700/80">Ø100</th>
+                <th className="py-3 px-3 text-center border-r border-slate-200/80 dark:border-slate-700/80">Nama Penginput</th>
                 <th className={`py-3 px-3 text-center ${isAdmin ? 'border-r border-slate-200/80 dark:border-slate-700/80' : ''}`}>Keterangan</th>
                 {isAdmin && (
                   <th className="py-3 px-3 text-center">Aksi</th>
@@ -529,14 +530,14 @@ export default function MasterPindahView() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
               {isLoading ? (
                 <tr>
-                  <td colSpan={isAdmin ? 12 : 11} className="py-12 text-center text-slate-400">
+                  <td colSpan={isAdmin ? 13 : 12} className="py-12 text-center text-slate-400">
                     <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-purple-600" />
                     Memuat data master pindah lokasi...
                   </td>
                 </tr>
               ) : dataList.length === 0 ? (
                 <tr>
-                  <td colSpan={isAdmin ? 12 : 11} className="py-12 text-center text-slate-400">
+                  <td colSpan={isAdmin ? 13 : 12} className="py-12 text-center text-slate-400">
                     <ArrowRightLeft className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-600" />
                     Belum ada data perpindahan lokasi gorong-gorong.
                   </td>
@@ -594,6 +595,9 @@ export default function MasterPindahView() {
                         ) : (
                           <span className="text-slate-300 dark:text-slate-600 font-normal">0</span>
                         )}
+                      </td>
+                      <td className="py-2.5 px-3 text-center font-semibold text-slate-700 dark:text-slate-300 border-r border-slate-200/70 dark:border-slate-800/70">
+                        {row.namaPenginput || '-'}
                       </td>
                       <td className={`py-2.5 px-3 text-center text-slate-500 dark:text-slate-400 truncate max-w-xs ${isAdmin ? 'border-r border-slate-200/70 dark:border-slate-800/70' : ''}`}>
                         {row.keterangan || '-'}

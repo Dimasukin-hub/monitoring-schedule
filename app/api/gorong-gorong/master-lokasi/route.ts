@@ -127,20 +127,74 @@ export async function GET(request: NextRequest) {
     }
 
     if (all) {
-      const records = await prisma.masterStatusLokasi.findMany({
-        where,
-        select: {
-          id: true,
-          lokasi: true,
-          strucPlant: true,
-          status: true,
-          statusLengkap: true,
-          luasNetto: true,
-          umurBulan: true,
-        },
-        orderBy: { lokasi: 'asc' },
+      const [records, orderRows] = await Promise.all([
+        prisma.masterStatusLokasi.findMany({
+          where,
+          select: {
+            id: true,
+            lokasi: true,
+            strucPlant: true,
+            status: true,
+            statusLengkap: true,
+            luasNetto: true,
+            umurBulan: true,
+          },
+          orderBy: { lokasi: 'asc' },
+        }),
+        prisma.masterDataOrderGorongGorong.groupBy({
+          by: ['lokasi'],
+          where: {
+            OR: [
+              { diameter40: { gt: 0 } },
+              { diameter60: { gt: 0 } },
+              { diameter80: { gt: 0 } },
+              { diameter100: { gt: 0 } },
+            ],
+          },
+          _sum: {
+            diameter40: true,
+            diameter60: true,
+            diameter80: true,
+            diameter100: true,
+          },
+          _max: {
+            tanggal: true,
+          },
+        }),
+      ]);
+
+      const orderSummaryMap = new Map<string, { orderTotalPcs: number; lastOrderDate: string | null }>();
+      for (const o of orderRows) {
+        const key = (o.lokasi || '').trim().toUpperCase();
+        if (!key) continue;
+        const totalUnit =
+          (o._sum.diameter40 || 0) +
+          (o._sum.diameter60 || 0) +
+          (o._sum.diameter80 || 0) +
+          (o._sum.diameter100 || 0);
+        if (totalUnit <= 0) continue;
+        const maxIso = o._max.tanggal ? new Date(o._max.tanggal).toISOString() : null;
+        const existing = orderSummaryMap.get(key);
+        if (!existing) {
+          orderSummaryMap.set(key, { orderTotalPcs: totalUnit, lastOrderDate: maxIso });
+        } else {
+          existing.orderTotalPcs += totalUnit;
+          if (maxIso && (!existing.lastOrderDate || maxIso > existing.lastOrderDate)) {
+            existing.lastOrderDate = maxIso;
+          }
+        }
+      }
+
+      const enrichedRecords = records.map((rec) => {
+        const summary = orderSummaryMap.get((rec.lokasi || '').trim().toUpperCase());
+        return {
+          ...rec,
+          orderTotalPcs: summary?.orderTotalPcs ?? 0,
+          lastOrderDate: summary?.lastOrderDate ?? null,
+        };
       });
-      return NextResponse.json({ success: true, data: records });
+
+      return NextResponse.json({ success: true, data: enrichedRecords });
     }
 
     const [total, records] = await Promise.all([

@@ -415,6 +415,165 @@ export default function MonitorGorongGorongView() {
   const [sortBy, setSortBy] = useState<string>('default');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
+  // Filter ala Excel per sub-kolom Diameter 40, 60, 80, 100
+  const [diameterColumnFilters, setDiameterColumnFilters] = useState<Record<string, string[]>>({});
+  const [openExcelFilter, setOpenExcelFilter] = useState<{
+    field: string;
+    label: string;
+    top: number;
+    left: number;
+  } | null>(null);
+  const [excelFilterSearch, setExcelFilterSearch] = useState('');
+  const [excelFilterDraft, setExcelFilterDraft] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!openExcelFilter) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (
+        !target.closest('.excel-col-filter-popover') &&
+        !target.closest('.excel-col-filter-trigger')
+      ) {
+        setOpenExcelFilter(null);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenExcelFilter(null);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [openExcelFilter]);
+
+  const getDiameterCellFilterValue = (item: any, field: string): string => {
+    if (field === 'ratioPerHa') {
+      return item?.ratioPerHa !== null && item?.ratioPerHa !== undefined && Number(item.ratioPerHa) > 0
+        ? String(Math.round(Number(item.ratioPerHa)))
+        : '-';
+    }
+    const parts = field.split('_');
+    const diaKey = parts[0];
+    const col = parts.slice(1).join('_');
+    const d = item?.[diaKey];
+    switch (col) {
+      case 'order':
+        return d?.order !== null && d?.order !== undefined ? String(d.order) : '-';
+      case 'drop':
+        return d?.drop !== null && d?.drop !== undefined ? String(d.drop) : '-';
+      case 'tglDrop':
+        return d?.tglTerakhirDrop || '-';
+      case 'pindah':
+        return d?.pindah !== null && d?.pindah !== undefined && d.pindah !== 0
+          ? d.pindah > 0
+            ? `+${d.pindah}`
+            : String(d.pindah)
+          : '-';
+      case 'sisa':
+        return d?.sisaKebutuhan !== null && d?.sisaKebutuhan !== undefined ? String(d.sisaKebutuhan) : '-';
+      case 'pctDtg':
+        if (d?.pctKedatangan === 'Belum') return 'Belum';
+        if (
+          d?.pctKedatangan === '-' ||
+          d?.pctKedatangan === '' ||
+          d?.pctKedatangan === undefined ||
+          d?.pctKedatangan === null
+        ) {
+          return '-';
+        }
+        return `${d.pctKedatangan}%`;
+      case 'pasangManual':
+        return d?.pasangManual !== null && d?.pasangManual !== undefined ? String(d.pasangManual) : '-';
+      case 'pasangSap':
+        return d?.pasangSap !== null && d?.pasangSap !== undefined ? String(d.pasangSap) : '-';
+      case 'saldo':
+        return d?.saldo !== null && d?.saldo !== undefined ? String(d.saldo) : '-';
+      case 'pctPasang':
+        if (d?.pctPasang === 'Check') return 'Check';
+        if (
+          d?.pctPasang === '-' ||
+          d?.pctPasang === '' ||
+          d?.pctPasang === undefined ||
+          d?.pctPasang === null
+        ) {
+          return '-';
+        }
+        return `${d.pctPasang}%`;
+      case 'status':
+        return d?.status === 'Close' ? 'Close' : d?.status === 'Cek' ? 'Cek' : 'Open';
+      default:
+        return '-';
+    }
+  };
+
+  const getSortedUniqueDiameterValues = (field: string): string[] => {
+    const unique = Array.from(
+      new Set<string>(listLokasiOrder.map((row: any) => getDiameterCellFilterValue(row, field)))
+    );
+    return unique.sort((a, b) => {
+      if (a === '-' && b !== '-') return 1;
+      if (b === '-' && a !== '-') return -1;
+      const na = Number(a.replace(/%$/, ''));
+      const nb = Number(b.replace(/%$/, ''));
+      if (!isNaN(na) && !isNaN(nb) && a !== '' && b !== '') return na - nb;
+      return a.localeCompare(b, 'id');
+    });
+  };
+
+  const openExcelFilterOptions = useMemo(() => {
+    if (!openExcelFilter) return [];
+    return getSortedUniqueDiameterValues(openExcelFilter.field);
+  }, [openExcelFilter, listLokasiOrder]);
+
+  const filteredExcelModalOptions = useMemo(() => {
+    const q = excelFilterSearch.trim().toLowerCase();
+    if (!q) return openExcelFilterOptions;
+    return openExcelFilterOptions.filter((v) => v.toLowerCase().includes(q));
+  }, [openExcelFilterOptions, excelFilterSearch]);
+
+  const renderColumnFilterButton = (field: string, label: string) => {
+    const isActive = Boolean(diameterColumnFilters[field]?.length);
+    const isOpen = openExcelFilter?.field === field;
+    return (
+      <button
+        type="button"
+        title={`Filter ${label}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (isOpen) {
+            setOpenExcelFilter(null);
+            return;
+          }
+          const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
+          const allVals = getSortedUniqueDiameterValues(field);
+          const current = diameterColumnFilters[field];
+          setExcelFilterDraft(current && current.length > 0 ? current : allVals);
+          setExcelFilterSearch('');
+          const left =
+            typeof window !== 'undefined'
+              ? Math.min(window.innerWidth - 268, Math.max(12, rect.left - 88))
+              : rect.left;
+          const top =
+            typeof window !== 'undefined'
+              ? Math.min(window.innerHeight - 360, rect.bottom + 4)
+              : rect.bottom + 4;
+          setOpenExcelFilter({ field, label, top, left });
+        }}
+        className={`excel-col-filter-trigger inline-flex items-center justify-center ml-0.5 p-0.5 rounded transition-colors cursor-pointer shrink-0 ${
+          isActive
+            ? 'bg-[#00873D] text-white shadow-2xs'
+            : isOpen
+            ? 'bg-emerald-100 text-[#00873D] dark:bg-emerald-900/50 dark:text-emerald-300'
+            : 'text-slate-400 hover:text-[#00873D] hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
+        }`}
+      >
+        <Filter className="w-2.5 h-2.5" />
+      </button>
+    );
+  };
+
   const handleSort = (field: string, direction?: 'asc' | 'desc') => {
     if (direction) {
       setSortBy(field);
@@ -886,6 +1045,17 @@ export default function MonitorGorongGorongView() {
       });
     }
 
+    const activeColFilters = Object.entries(diameterColumnFilters).filter(
+      ([, vals]) => Array.isArray(vals) && vals.length > 0
+    );
+    if (activeColFilters.length > 0) {
+      list = list.filter((item: any) =>
+        activeColFilters.every(([colField, allowed]) =>
+          allowed.includes(getDiameterCellFilterValue(item, colField))
+        )
+      );
+    }
+
     const prioOrder: Record<string, number> = { '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '-': 6, '': 7 };
 
     const sorted = [...list].sort((a: any, b: any) => {
@@ -1084,6 +1254,7 @@ export default function MonitorGorongGorongView() {
     selectedDsmSt,
     selectedWilayah,
     selectedDiameterFilter,
+    diameterColumnFilters,
   ]);
 
   // 5 KPI Cards: Sesuai aturan arsitektur data:
@@ -3091,6 +3262,18 @@ export default function MonitorGorongGorongView() {
               </div>
             )}
           </div>
+
+          {Object.keys(diameterColumnFilters).length > 0 && (
+            <button
+              type="button"
+              onClick={() => setDiameterColumnFilters({})}
+              className="h-9 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-500/40 bg-emerald-50/80 dark:bg-emerald-950/50 text-[#00873D] dark:text-emerald-300 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer whitespace-nowrap"
+              title="Hapus semua filter kolom Diameter 40/60/80/100"
+            >
+              <Filter className="w-3.5 h-3.5" />
+              <span>Reset Filter Diameter ({Object.keys(diameterColumnFilters).length})</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -3245,74 +3428,74 @@ export default function MonitorGorongGorongView() {
                 <tr className="h-[34px] text-[10.5px]">
                   {/* DIAMETER 40: 12 Kolom */}
                   <th onClick={() => handleSort('ratioPerHa')} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold cursor-pointer select-none">
-                    <div className="inline-flex items-center justify-center gap-0.5"><span>Ratio / Ha</span>{renderSortArrows('ratioPerHa')}</div>
+                    <div className="inline-flex items-center justify-center gap-0.5"><span>Ratio / Ha</span>{renderSortArrows('ratioPerHa')}{renderColumnFilterButton('ratioPerHa', 'Ø40 Ratio / Ha')}</div>
                   </th>
                   <th onClick={() => handleSort('d40_order')} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold cursor-pointer select-none">
-                    <div className="inline-flex items-center justify-center gap-0.5"><span>Jml. Order</span>{renderSortArrows('d40_order')}</div>
+                    <div className="inline-flex items-center justify-center gap-0.5"><span>Jml. Order</span>{renderSortArrows('d40_order')}{renderColumnFilterButton('d40_order', 'Ø40 Jml. Order')}</div>
                   </th>
                   <th onClick={() => handleSort('d40_drop')} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold cursor-pointer select-none">
-                    <div className="inline-flex items-center justify-center gap-0.5"><span>Drop</span>{renderSortArrows('d40_drop')}</div>
+                    <div className="inline-flex items-center justify-center gap-0.5"><span>Drop</span>{renderSortArrows('d40_drop')}{renderColumnFilterButton('d40_drop', 'Ø40 Drop')}</div>
                   </th>
                   <th onClick={() => handleSort('d40_tglDrop')} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2.5 py-2 text-center font-bold cursor-pointer select-none">
-                    <div className="inline-flex items-center justify-center gap-0.5"><span>Tanggal Terakhir Drop</span>{renderSortArrows('d40_tglDrop')}</div>
+                    <div className="inline-flex items-center justify-center gap-0.5"><span>Tanggal Terakhir Drop</span>{renderSortArrows('d40_tglDrop')}{renderColumnFilterButton('d40_tglDrop', 'Ø40 Tanggal Terakhir Drop')}</div>
                   </th>
                   <th onClick={() => handleSort('d40_pindah')} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold text-violet-600 dark:text-violet-400 cursor-pointer select-none">
-                    <div className="inline-flex items-center justify-center gap-0.5"><span>Pindah Lokasi</span>{renderSortArrows('d40_pindah')}</div>
+                    <div className="inline-flex items-center justify-center gap-0.5"><span>Pindah Lokasi</span>{renderSortArrows('d40_pindah')}{renderColumnFilterButton('d40_pindah', 'Ø40 Pindah Lokasi')}</div>
                   </th>
                   <th onClick={() => handleSort('d40_sisa')} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold text-rose-600 dark:text-rose-400 cursor-pointer select-none">
-                    <div className="inline-flex items-center justify-center gap-0.5"><span>Sisa Kebutuhan</span>{renderSortArrows('d40_sisa')}</div>
+                    <div className="inline-flex items-center justify-center gap-0.5"><span>Sisa Kebutuhan</span>{renderSortArrows('d40_sisa')}{renderColumnFilterButton('d40_sisa', 'Ø40 Sisa Kebutuhan')}</div>
                   </th>
                   <th onClick={() => handleSort('d40_pctDtg')} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold cursor-pointer select-none">
-                    <div className="inline-flex items-center justify-center gap-0.5"><span>% Kedatangan</span>{renderSortArrows('d40_pctDtg')}</div>
+                    <div className="inline-flex items-center justify-center gap-0.5"><span>% Kedatangan</span>{renderSortArrows('d40_pctDtg')}{renderColumnFilterButton('d40_pctDtg', 'Ø40 % Kedatangan')}</div>
                   </th>
                   <th onClick={() => handleSort('d40_pasangManual')} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold cursor-pointer select-none">
-                    <div className="inline-flex items-center justify-center gap-0.5"><span>Pasang Manual</span>{renderSortArrows('d40_pasangManual')}</div>
+                    <div className="inline-flex items-center justify-center gap-0.5"><span>Pasang Manual</span>{renderSortArrows('d40_pasangManual')}{renderColumnFilterButton('d40_pasangManual', 'Ø40 Pasang Manual')}</div>
                   </th>
                   <th onClick={() => handleSort('d40_pasangSap')} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold cursor-pointer select-none">
-                    <div className="inline-flex items-center justify-center gap-0.5"><span>Pasang SAP</span>{renderSortArrows('d40_pasangSap')}</div>
+                    <div className="inline-flex items-center justify-center gap-0.5"><span>Pasang SAP</span>{renderSortArrows('d40_pasangSap')}{renderColumnFilterButton('d40_pasangSap', 'Ø40 Pasang SAP')}</div>
                   </th>
                   <th onClick={() => handleSort('d40_saldo')} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2.5 py-2 text-center font-bold text-amber-600 dark:text-amber-400 cursor-pointer select-none">
-                    <div className="inline-flex items-center justify-center gap-0.5"><span>Saldo</span>{renderSortArrows('d40_saldo')}</div>
+                    <div className="inline-flex items-center justify-center gap-0.5"><span>Saldo</span>{renderSortArrows('d40_saldo')}{renderColumnFilterButton('d40_saldo', 'Ø40 Saldo')}</div>
                   </th>
                   <th onClick={() => handleSort('d40_pctPasang')} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold cursor-pointer select-none">
-                    <div className="inline-flex items-center justify-center gap-0.5"><span>%Pasang</span>{renderSortArrows('d40_pctPasang')}</div>
+                    <div className="inline-flex items-center justify-center gap-0.5"><span>%Pasang</span>{renderSortArrows('d40_pctPasang')}{renderColumnFilterButton('d40_pctPasang', 'Ø40 %Pasang')}</div>
                   </th>
                   <th onClick={() => handleSort('d40_status')} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r-2 border-b border-slate-300 dark:border-slate-700 px-2.5 py-2 text-center font-bold cursor-pointer select-none">
-                    <div className="inline-flex items-center justify-center gap-0.5"><span>Status</span>{renderSortArrows('d40_status')}</div>
+                    <div className="inline-flex items-center justify-center gap-0.5"><span>Status</span>{renderSortArrows('d40_status')}{renderColumnFilterButton('d40_status', 'Ø40 Status')}</div>
                   </th>
 
                   {/* DIAMETER 60, 80, 100: Masing-masing 10 Kolom */}
                   {[60, 80, 100].map((dia) => (
                     <React.Fragment key={dia}>
                       <th onClick={() => handleSort(`d${dia}_order`)} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold cursor-pointer select-none">
-                        <div className="inline-flex items-center justify-center gap-0.5"><span>Jml. Order</span>{renderSortArrows(`d${dia}_order`)}</div>
+                        <div className="inline-flex items-center justify-center gap-0.5"><span>Jml. Order</span>{renderSortArrows(`d${dia}_order`)}{renderColumnFilterButton(`d${dia}_order`, `Ø${dia} Jml. Order`)}</div>
                       </th>
                       <th onClick={() => handleSort(`d${dia}_drop`)} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold cursor-pointer select-none">
-                        <div className="inline-flex items-center justify-center gap-0.5"><span>Drop</span>{renderSortArrows(`d${dia}_drop`)}</div>
+                        <div className="inline-flex items-center justify-center gap-0.5"><span>Drop</span>{renderSortArrows(`d${dia}_drop`)}{renderColumnFilterButton(`d${dia}_drop`, `Ø${dia} Drop`)}</div>
                       </th>
                       <th onClick={() => handleSort(`d${dia}_pindah`)} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold text-violet-600 dark:text-violet-400 cursor-pointer select-none">
-                        <div className="inline-flex items-center justify-center gap-0.5"><span>Pindah Lokasi</span>{renderSortArrows(`d${dia}_pindah`)}</div>
+                        <div className="inline-flex items-center justify-center gap-0.5"><span>Pindah Lokasi</span>{renderSortArrows(`d${dia}_pindah`)}{renderColumnFilterButton(`d${dia}_pindah`, `Ø${dia} Pindah Lokasi`)}</div>
                       </th>
                       <th onClick={() => handleSort(`d${dia}_sisa`)} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold text-rose-600 dark:text-rose-400 cursor-pointer select-none">
-                        <div className="inline-flex items-center justify-center gap-0.5"><span>Sisa Kebutuhan</span>{renderSortArrows(`d${dia}_sisa`)}</div>
+                        <div className="inline-flex items-center justify-center gap-0.5"><span>Sisa Kebutuhan</span>{renderSortArrows(`d${dia}_sisa`)}{renderColumnFilterButton(`d${dia}_sisa`, `Ø${dia} Sisa Kebutuhan`)}</div>
                       </th>
                       <th onClick={() => handleSort(`d${dia}_pctDtg`)} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold cursor-pointer select-none">
-                        <div className="inline-flex items-center justify-center gap-0.5"><span>% Kedatangan</span>{renderSortArrows(`d${dia}_pctDtg`)}</div>
+                        <div className="inline-flex items-center justify-center gap-0.5"><span>% Kedatangan</span>{renderSortArrows(`d${dia}_pctDtg`)}{renderColumnFilterButton(`d${dia}_pctDtg`, `Ø${dia} % Kedatangan`)}</div>
                       </th>
                       <th onClick={() => handleSort(`d${dia}_pasangSap`)} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold cursor-pointer select-none">
-                        <div className="inline-flex items-center justify-center gap-0.5"><span>Pasang SAP</span>{renderSortArrows(`d${dia}_pasangSap`)}</div>
+                        <div className="inline-flex items-center justify-center gap-0.5"><span>Pasang SAP</span>{renderSortArrows(`d${dia}_pasangSap`)}{renderColumnFilterButton(`d${dia}_pasangSap`, `Ø${dia} Pasang SAP`)}</div>
                       </th>
                       <th onClick={() => handleSort(`d${dia}_pasangManual`)} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold cursor-pointer select-none">
-                        <div className="inline-flex items-center justify-center gap-0.5"><span>Pasang Manual</span>{renderSortArrows(`d${dia}_pasangManual`)}</div>
+                        <div className="inline-flex items-center justify-center gap-0.5"><span>Pasang Manual</span>{renderSortArrows(`d${dia}_pasangManual`)}{renderColumnFilterButton(`d${dia}_pasangManual`, `Ø${dia} Pasang Manual`)}</div>
                       </th>
                       <th onClick={() => handleSort(`d${dia}_saldo`)} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2.5 py-2 text-center font-bold text-amber-600 dark:text-amber-400 cursor-pointer select-none">
-                        <div className="inline-flex items-center justify-center gap-0.5"><span>Saldo</span>{renderSortArrows(`d${dia}_saldo`)}</div>
+                        <div className="inline-flex items-center justify-center gap-0.5"><span>Saldo</span>{renderSortArrows(`d${dia}_saldo`)}{renderColumnFilterButton(`d${dia}_saldo`, `Ø${dia} Saldo`)}</div>
                       </th>
                       <th onClick={() => handleSort(`d${dia}_pctPasang`)} className="sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-r border-b border-slate-200 dark:border-slate-700 px-2 py-2 text-center font-bold cursor-pointer select-none">
-                        <div className="inline-flex items-center justify-center gap-0.5"><span>%Pasang</span>{renderSortArrows(`d${dia}_pctPasang`)}</div>
+                        <div className="inline-flex items-center justify-center gap-0.5"><span>%Pasang</span>{renderSortArrows(`d${dia}_pctPasang`)}{renderColumnFilterButton(`d${dia}_pctPasang`, `Ø${dia} %Pasang`)}</div>
                       </th>
                       <th onClick={() => handleSort(`d${dia}_status`)} className={`sticky top-[34px] z-20 bg-slate-100 dark:bg-slate-800 border-b ${dia !== 100 ? 'border-r-2 border-slate-300 dark:border-slate-700' : 'border-r border-slate-200 dark:border-slate-700'} px-2.5 py-2 text-center font-bold cursor-pointer select-none`}>
-                        <div className="inline-flex items-center justify-center gap-0.5"><span>Status</span>{renderSortArrows(`d${dia}_status`)}</div>
+                        <div className="inline-flex items-center justify-center gap-0.5"><span>Status</span>{renderSortArrows(`d${dia}_status`)}{renderColumnFilterButton(`d${dia}_status`, `Ø${dia} Status`)}</div>
                       </th>
                     </React.Fragment>
                   ))}
@@ -3829,6 +4012,139 @@ export default function MonitorGorongGorongView() {
       lokasi={selectedDetailLokasi}
       orderData={selectedOrderRow}
     />
+
+    {/* Popover Filter Kolom Diameter Ala Excel */}
+    {openExcelFilter && (
+      <div
+        className="excel-col-filter-popover fixed z-120 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3 space-y-2.5 text-xs animate-in fade-in zoom-in-95 duration-100"
+        style={{ top: openExcelFilter.top, left: openExcelFilter.left }}
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+          <div className="font-extrabold text-slate-800 dark:text-slate-100 truncate">
+            Filter: {openExcelFilter.label}
+          </div>
+          <button
+            type="button"
+            onClick={() => setOpenExcelFilter(null)}
+            className="p-0.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {/* Search dalam pilihan kolom */}
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={excelFilterSearch}
+            onChange={(e) => setExcelFilterSearch(e.target.value)}
+            placeholder="Cari nilai..."
+            autoFocus
+            className="w-full pl-8 pr-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00873D]"
+          />
+        </div>
+
+        {/* Pintasan Pilih Semua / Kosongkan */}
+        <div className="flex items-center justify-between text-[11px] font-bold px-0.5">
+          <button
+            type="button"
+            onClick={() =>
+              setExcelFilterDraft((prev) =>
+                Array.from(new Set([...prev, ...filteredExcelModalOptions]))
+              )
+            }
+            className="text-[#00873D] dark:text-emerald-400 hover:underline cursor-pointer"
+          >
+            Pilih Semua ({filteredExcelModalOptions.length})
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setExcelFilterDraft((prev) =>
+                prev.filter((v) => !filteredExcelModalOptions.includes(v))
+              )
+            }
+            className="text-rose-500 hover:underline cursor-pointer"
+          >
+            Kosongkan
+          </button>
+        </div>
+
+        {/* Daftar Nilai Checklist */}
+        <div className="max-h-44 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl scrollbar-thin">
+          {filteredExcelModalOptions.length === 0 ? (
+            <div className="py-4 text-center text-slate-400 italic">Tidak ada nilai yang cocok</div>
+          ) : (
+            filteredExcelModalOptions.map((val) => {
+              const checked = excelFilterDraft.includes(val);
+              return (
+                <label
+                  key={val}
+                  className="flex items-center gap-2 px-2.5 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/70 cursor-pointer select-none"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() =>
+                      setExcelFilterDraft((prev) =>
+                        prev.includes(val) ? prev.filter((x) => x !== val) : [...prev, val]
+                      )
+                    }
+                    className="rounded border-slate-300 text-[#00873D] focus:ring-[#00873D] cursor-pointer"
+                  />
+                  <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 truncate">
+                    {val}
+                  </span>
+                </label>
+              );
+            })
+          )}
+        </div>
+
+        {/* Tombol Reset & Terapkan */}
+        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={() => {
+              const colField = openExcelFilter.field;
+              setDiameterColumnFilters((prev) => {
+                const next = { ...prev };
+                delete next[colField];
+                return next;
+              });
+              setOpenExcelFilter(null);
+            }}
+            className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-[11px] cursor-pointer"
+          >
+            Reset Filter
+          </button>
+          <button
+            type="button"
+            disabled={excelFilterDraft.length === 0}
+            onClick={() => {
+              const colField = openExcelFilter.field;
+              setDiameterColumnFilters((prev) => {
+                const next = { ...prev };
+                if (
+                  excelFilterDraft.length === openExcelFilterOptions.length ||
+                  excelFilterDraft.length === 0
+                ) {
+                  delete next[colField];
+                } else {
+                  next[colField] = excelFilterDraft;
+                }
+                return next;
+              });
+              setOpenExcelFilter(null);
+            }}
+            className="px-3.5 py-1.5 rounded-xl bg-[#00873D] hover:bg-[#007033] disabled:opacity-40 text-white font-bold text-[11px] cursor-pointer"
+          >
+            Terapkan ({excelFilterDraft.length})
+          </button>
+        </div>
+      </div>
+    )}
   </div>
 );
 }

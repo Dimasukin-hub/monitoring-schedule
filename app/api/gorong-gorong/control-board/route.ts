@@ -74,8 +74,8 @@ export async function GET(request: NextRequest) {
       },
     };
 
-    // Ambil data dari tabel terkait (termasuk transaksiGorongGorong dari Form Input)
-    const [allSap, allManual, allDrops, allOrders, dbLokasiOrder, allFormTrx] = await Promise.all([
+    // Ambil data dari tabel terkait (termasuk transaksiGorongGorong dari Form Input & MasterStatusLokasi untuk wilayah)
+    const [allSap, allManual, allDrops, allOrders, dbLokasiOrder, allFormTrx, masterLokasiRows] = await Promise.all([
       prisma.masterSapGorongGorong.findMany({
         where: { qty: { gt: 0 } },
         orderBy: { tanggalRealisasi: 'asc' },
@@ -96,7 +96,26 @@ export async function GET(request: NextRequest) {
       prisma.transaksiGorongGorong.findMany({
         orderBy: { tanggal: 'asc' },
       }),
+      prisma.masterStatusLokasi.findMany({
+        select: { lokasi: true, strucPlant: true },
+      }),
     ]);
+
+    const wilayahLookupMap = new Map<string, string>();
+    for (const ml of masterLokasiRows) {
+      const lokKey = (ml.lokasi || '').trim().toUpperCase();
+      const wil = (ml.strucPlant || '').trim().toUpperCase();
+      if (lokKey && wil && !wilayahLookupMap.has(lokKey)) {
+        wilayahLookupMap.set(lokKey, wil);
+      }
+    }
+    for (const lo of dbLokasiOrder) {
+      const lokKey = (lo.lokasi || '').trim().toUpperCase();
+      const wil = (lo.wilayah || '').trim().toUpperCase();
+      if (lokKey && wil && !wilayahLookupMap.has(lokKey)) {
+        wilayahLookupMap.set(lokKey, wil);
+      }
+    }
 
     // 1. Hitung Total Order (mengikuti filter rentang bulan jika aktif)
     let totalOrderPcs = 0;
@@ -162,6 +181,7 @@ export async function GET(request: NextRequest) {
     const tableMap = new Map<string, {
       rawDate: string;
       tanggal: string;
+      wilayah: string;
       lokasi: string;
       d40Manual: number;
       d40Sap: number;
@@ -175,16 +195,18 @@ export async function GET(request: NextRequest) {
 
     let totalAllPasangManual = 0;
     const recordedManualTrxIds = new Set<number>();
-    const formManualList: Array<{ tanggal: Date; lokasi: string; d40: number; d60: number; d80: number; d100: number }> = [];
+    const formManualList: Array<{ tanggal: Date; lokasi: string; wilayah: string; d40: number; d60: number; d80: number; d100: number }> = [];
 
     // 1. Dari transaksiGorongGorong (Form Input jenis PASANG_MANUAL)
     for (const t of allFormTrx) {
       if (t.jenisTransaksi !== 'PASANG_MANUAL' || !t.tanggal) continue;
       const tot = (t.qtyD40 || 0) + (t.qtyD60 || 0) + (t.qtyD80 || 0) + (t.qtyD100 || 0);
       if (tot <= 0) continue;
+      const lok = (t.lokasi || '').trim().toUpperCase();
       formManualList.push({
         tanggal: new Date(t.tanggal),
-        lokasi: (t.lokasi || '').trim().toUpperCase(),
+        lokasi: lok,
+        wilayah: (t.wilayah || '').trim().toUpperCase() || wilayahLookupMap.get(lok) || '-',
         d40: t.qtyD40 || 0,
         d60: t.qtyD60 || 0,
         d80: t.qtyD80 || 0,
@@ -200,9 +222,11 @@ export async function GET(request: NextRequest) {
       const tot = (m.diameter40 || 0) + (m.diameter60 || 0) + (m.diameter80 || 0) + (m.diameter100 || 0);
       if (tot <= 0) continue;
       if (allFormTrx.some((t) => t.jenisTransaksi === 'PASANG_MANUAL') && !m.transaksiId) continue;
+      const lok = (m.lokasi || '').trim().toUpperCase();
       formManualList.push({
         tanggal: new Date(m.tanggalPasangManual),
-        lokasi: (m.lokasi || '').trim().toUpperCase(),
+        lokasi: lok,
+        wilayah: (m.wilayah || '').trim().toUpperCase() || wilayahLookupMap.get(lok) || '-',
         d40: m.diameter40 || 0,
         d60: m.diameter60 || 0,
         d80: m.diameter80 || 0,
@@ -223,6 +247,7 @@ export async function GET(request: NextRequest) {
         tableMap.set(key, {
           rawDate,
           tanggal: formatDateDDMM(it.tanggal),
+          wilayah: it.wilayah || wilayahLookupMap.get(lok) || '-',
           lokasi: lok,
           d40Manual: 0,
           d40Sap: 0,

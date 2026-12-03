@@ -91,6 +91,7 @@ export async function GET(request: NextRequest) {
       { header: 'Ø60 (pcs)', key: 'diameter60', width: 12 },
       { header: 'Ø80 (pcs)', key: 'diameter80', width: 12 },
       { header: 'Ø100 (pcs)', key: 'diameter100', width: 12 },
+      { header: 'Nama Penginput', key: 'namaPenginput', width: 18 },
       { header: 'Keterangan', key: 'keterangan', width: 25 },
     ];
 
@@ -127,6 +128,7 @@ export async function GET(request: NextRequest) {
         diameter60: row.diameter60,
         diameter80: row.diameter80,
         diameter100: row.diameter100,
+        namaPenginput: row.namaPenginput || '-',
         keterangan: row.keterangan || '-',
       });
 
@@ -139,8 +141,8 @@ export async function GET(request: NextRequest) {
           left: { style: 'thin', color: { argb: 'FFE5E7EB' } },
           right: { style: 'thin', color: { argb: 'FFE5E7EB' } },
         };
-        // Center alignment for No, Lokasi, Wilayah, Tanggal, Qty
-        if (colNumber === 1 || colNumber === 2 || colNumber === 3 || colNumber === 4 || colNumber === 5 || colNumber === 6) {
+        // Center alignment for No, Lokasi, Wilayah, Tanggal, Nama Penginput; Right for Qty
+        if ([1, 2, 3, 4, 5, 6, 11].includes(colNumber)) {
           cell.alignment = { vertical: 'middle', horizontal: 'center' };
         } else if (colNumber >= 7 && colNumber <= 10) {
           cell.alignment = { vertical: 'middle', horizontal: 'right' };

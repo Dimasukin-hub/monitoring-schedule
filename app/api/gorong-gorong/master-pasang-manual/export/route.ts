@@ -68,10 +68,12 @@ export async function GET(request: NextRequest) {
       { header: 'Lokasi', key: 'lokasi', width: 12 },
       { header: 'Wilayah', key: 'wilayah', width: 12 },
       { header: 'Tanggal Pasang Manual', key: 'tanggalPasangManual', width: 22 },
+      { header: 'Tgl Masuk Sistem', key: 'tglMasukSistem', width: 16 },
       { header: 'Ø40 (pcs)', key: 'diameter40', width: 12 },
       { header: 'Ø60 (pcs)', key: 'diameter60', width: 12 },
       { header: 'Ø80 (pcs)', key: 'diameter80', width: 12 },
       { header: 'Ø100 (pcs)', key: 'diameter100', width: 12 },
+      { header: 'Nama Penginput', key: 'namaPenginput', width: 18 },
     ];
 
     const headerRow = worksheet.getRow(1);
@@ -92,6 +94,18 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    const formatWibDate = (dt?: Date | null) =>
+      dt
+        ? new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Jakarta',
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          })
+            .format(new Date(dt))
+            .replace(/\//g, '-')
+        : '-';
+
     records.forEach((rec, idx) => {
       let tglStr = '-';
       if (rec.tanggalPasangManual) {
@@ -106,17 +120,19 @@ export async function GET(request: NextRequest) {
         lokasi: rec.lokasi,
         wilayah: rec.wilayah || '-',
         tanggalPasangManual: tglStr,
+        tglMasukSistem: formatWibDate(rec.createdAt),
         diameter40: rec.diameter40 || 0,
         diameter60: rec.diameter60 || 0,
         diameter80: rec.diameter80 || 0,
         diameter100: rec.diameter100 || 0,
+        namaPenginput: rec.namaPenginput || '-',
       });
 
       row.height = 20;
       row.eachCell((cell, colNum) => {
         cell.alignment = {
           vertical: 'middle',
-          horizontal: colNum === 1 || colNum === 2 || colNum === 3 || colNum === 4 ? 'center' : 'right',
+          horizontal: [1, 2, 3, 4, 5, 10].includes(colNum) ? 'center' : 'right',
         };
         cell.border = {
           top: { style: 'thin', color: { argb: 'FFE5E7EB' } },

@@ -20,6 +20,7 @@ import {
   XCircle,
   ChevronLeft,
   ChevronRight,
+  Clock,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 
@@ -264,6 +265,21 @@ export default function FormOrderGorongGorongView() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Helper Format Tanggal Order Terakhir (DD-MM-YYYY WIB)
+  const formatShortDateWib = (iso?: string | null) => {
+    if (!iso) return '-';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '-';
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    })
+      .format(d)
+      .replace(/\//g, '-');
+  };
 
   // Helper Update Slot
   const updateSlot = (id: string, updates: Partial<LocationSlot>) => {
@@ -1226,6 +1242,14 @@ export default function FormOrderGorongGorongView() {
                 )
                 .slice(0, 30);
 
+              const selectedOrderMeta =
+                jenisTransaksi === 'ORDER' && slot.selectedLokasi
+                  ? masterLokasiList.find(
+                      (item) =>
+                        item.lokasi.trim().toUpperCase() === slot.selectedLokasi.trim().toUpperCase()
+                    ) || null
+                  : null;
+
               return (
                 <div
                   key={slot.id}
@@ -1570,15 +1594,38 @@ export default function FormOrderGorongGorongView() {
                                       isDropdownOpen: false,
                                     });
                                   }}
-                                  className="w-full px-3.5 py-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between cursor-pointer transition-colors"
+                                  className="w-full px-3.5 py-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between gap-2 cursor-pointer transition-colors"
                                 >
                                   <span className="font-bold text-[#00873D]">{opt.lokasi}</span>
-                                  <span className="text-[11px] text-slate-500 font-semibold">{opt.strucPlant || 'AW01'}</span>
+                                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                                    {jenisTransaksi === 'ORDER' && (opt.orderTotalPcs ?? 0) > 0 && (
+                                      <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[10px] font-bold">
+                                        Order: {(opt.orderTotalPcs ?? 0).toLocaleString('id-ID')} unit •{' '}
+                                        {formatShortDateWib(opt.lastOrderDate)}
+                                      </span>
+                                    )}
+                                    <span className="text-[11px] text-slate-500 font-semibold">{opt.strucPlant || 'AW01'}</span>
+                                  </div>
                                 </button>
                               ))
                             )}
                           </div>
                         )}
+
+                        {jenisTransaksi === 'ORDER' &&
+                          selectedOrderMeta &&
+                          (selectedOrderMeta.orderTotalPcs ?? 0) > 0 && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                                <Clock className="w-3 h-3 shrink-0" />
+                                <span>
+                                  Sudah Order:{' '}
+                                  {(selectedOrderMeta.orderTotalPcs ?? 0).toLocaleString('id-ID')} unit • Order
+                                  terakhir: {formatShortDateWib(selectedOrderMeta.lastOrderDate)}
+                                </span>
+                              </span>
+                            </div>
+                          )}
                       </div>
 
                       {/* Kotak 2: Wilayah (Otomatis dari Master Status Lokasi) */}

@@ -452,11 +452,11 @@ model MasterDataOrderGorongGorong {
   tanggal      DateTime? // Tanggal order
   diameter40   Int       @default(0)
   diameter60   Int       @default(0)
-  diameter80   Int       @default(0)
-  diameter100  Int       @default(0)
-  lookupStatus String?   // Dari LokasiOrderGorongGorong.dsmSt
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  diameter80    Int       @default(0)
+  diameter100   Int       @default(0)
+  namaPenginput String?   // Nama penginput dari Form Input
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([lokasi])
   @@index([wilayah])
@@ -465,17 +465,18 @@ model MasterDataOrderGorongGorong {
 }
 
 model MasterDataDropGorongGorong {
-  id           Int       @id @default(autoincrement())
-  transaksiId  Int?      // Relasi opsional ke TransaksiGorongGorong (jika diinput via form)
-  lokasi       String
-  wilayah      String?   // Dari MasterStatusLokasi.strucPlant
-  tanggal      DateTime  // Hanya data tahun 2025 dan 2026, bukan 'x'
-  diameter40   Int       @default(0)
-  diameter60   Int       @default(0)
-  diameter80   Int       @default(0)
-  diameter100  Int       @default(0)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id            Int       @id @default(autoincrement())
+  transaksiId   Int?      // Relasi opsional ke TransaksiGorongGorong (jika diinput via form)
+  lokasi        String
+  wilayah       String?   // Dari MasterStatusLokasi.strucPlant
+  tanggal       DateTime  // Hanya data tahun 2025 dan 2026, bukan 'x'
+  diameter40    Int       @default(0)
+  diameter60    Int       @default(0)
+  diameter80    Int       @default(0)
+  diameter100   Int       @default(0)
+  namaPenginput String?   // Nama penginput dari Form Input
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([lokasi])
   @@index([wilayah])
@@ -493,6 +494,7 @@ model MasterDataPasangManual {
   diameter60          Int       @default(0)
   diameter80          Int       @default(0)
   diameter100         Int       @default(0)
+  namaPenginput       String?   // Nama penginput dari Form Input
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -514,6 +516,7 @@ model MasterDataPindahGorongGorong {
   diameter60      Int       @default(0)
   diameter80      Int       @default(0)
   diameter100     Int       @default(0)
+  namaPenginput   String?   // Nama penginput dari Form Input
   keterangan      String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -552,11 +555,9 @@ model ListSulam {
   jenisBibit         String?   // 4. Jenis Bibit
   kelasBibit         String?   // 5. Kelas Bibit
   tglRawat           DateTime? // 6. Tanggal Rawat
-  tglStdForcing      DateTime? // 7. Tanggal STD Forcing
-  tglFProd           DateTime? // 8. Tanggal F Prod (fixForcing)
-  tglFMax            DateTime? // 9. Tanggal F Max (MAX(tglStdForcing, tglFProd))
-  tglOrder           DateTime? // 10. Tanggal Order
-  umurForcing        Float?    // 11. Umur Forcing (bulan, tanpa pembulatan)
+  tglFMax            DateTime? // 7. Tanggal F Max (MAX(forcingStd, fixForcing))
+  tglOrder           DateTime? // 8. Tanggal Order
+  umurForcing        Float?    // 9. Umur Forcing (bulan, tanpa pembulatan)
 
   // 11. Permintaan Ritase
   permintaanJumlah   Int       @default(0) // Jumlah
@@ -596,12 +597,10 @@ model MasterDataOrderSulam {
   tanggalOrder     DateTime? // 3. Tanggal Order
   jumlah           Int       @default(0) // 4. Jumlah
   rit              Float     @default(0) // 5. Rit
-  realRit          Float     @default(0) // 6. Real Rit
-  spekBibit        String?   // 7. Spek Bibit
-  manual           Float     @default(0) // 8. Manual
-  keteranganProses String?   // 9. Keterangan Proses
-  keteranganMati   String?   // 10. Keterangan Mati
-  keteranganRitase String?   // 11. Keterangan Ritase
+  spekBibit        String?   // 6. Spek Bibit
+  keteranganProses String?   // 7. Keterangan Proses
+  keteranganMati   String?   // 8. Keterangan Mati
+  keteranganRitase String?   // 9. Keterangan Ritase
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -657,12 +656,21 @@ model FormTiketOrderSulam {
   ritFuso        Int       @default(0)
   ritCD          Int       @default(0)
   keterangan     String?   // Keterangan pangkas produksi, dll.
-  status         String    @default("DIAJUKAN") // DIAJUKAN -> APPROVED -> ANTRIAN -> REAL_DROP -> REAL_TANAM -> CLOSE
-  pemohonName    String?
-  pemohonRole    String?
-  approvedByName String?
-  approvedAt     DateTime?
-  catatan        String?
+  status                        String    @default("DIAJUKAN") // DIAJUKAN | PROSES_APPROVAL | APPROVED
+  pemohonName                   String?
+  pemohonRole                   String?
+  approvedByName                String?
+  approvedAt                    DateTime?
+  kasbunApprovedByName          String?
+  kasbunApprovedAt              DateTime?
+  kaDivApprovedByName           String?
+  kaDivApprovedAt               DateTime?
+  kaBagPlantingApprovedByName   String?
+  kaBagPlantingApprovedAt       DateTime?
+  managerPmApprovedByName       String?
+  managerPmApprovedAt           DateTime?
+  syncedToMasterOrder           Boolean   @default(false)
+  catatan                       String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

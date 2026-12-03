@@ -68,7 +68,7 @@ export async function GET(request: NextRequest) {
           diameter60: true,
           diameter80: true,
           diameter100: true,
-          lookupStatus: true,
+          namaPenginput: true,
           createdAt: true,
           updatedAt: true,
         },

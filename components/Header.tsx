@@ -55,9 +55,8 @@ export const GORONG_GORONG_MAIN_MENU_ITEMS: MainMenuItem[] = [
 
 export const SULAM_MAIN_MENU_ITEMS: MainMenuItem[] = [
   { id: 'monitor_sulam', label: 'Monitoring Sulam' },
-  { id: 'form_order_sulam', label: 'Form Order Sulam' },
-  { id: 'form_drop_sulam', label: 'Form Drop Sulam' },
-  { id: 'form_realisasi_sulam', label: 'Form Realisasi Sulam' },
+  { id: 'form_input', label: 'Form Input' },
+  { id: 'approval_order', label: 'Approval Order' },
   { id: 'master_data', label: 'Master Data' },
   { id: 'user_management', label: 'Manajemen User' },
 ];
@@ -171,6 +170,11 @@ const MENU_META: Record<string, MenuVisualMeta> = {
     subtitle: 'Realisasi Tanam',
     description: 'Input realisasi tanam sulam & jumlah tenaga kerja',
     icon: CheckSquare,
+  },
+  approval_order: {
+    subtitle: 'Persetujuan Tiket',
+    description: 'Approval berjenjang 4 level order bibit sulam PG 1',
+    icon: ShieldCheck,
   },
   master_data: {
     subtitle: 'Tabel Referensi',

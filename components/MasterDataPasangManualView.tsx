@@ -145,6 +145,20 @@ export default function MasterDataPasangManualView() {
     }
   };
 
+  const formatDateWib = (val: any) => {
+    if (!val) return '-';
+    const d = new Date(val);
+    if (isNaN(d.getTime())) return String(val);
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    })
+      .format(d)
+      .replace(/\//g, '-');
+  };
+
   const handleExport = async () => {
     try {
       setIsExporting(true);
@@ -443,10 +457,12 @@ export default function MasterDataPasangManualView() {
                 <th className="py-3 px-3 text-center font-bold text-teal-600 dark:text-teal-400 border-r border-slate-200/80 dark:border-slate-700/80">Lokasi</th>
                 <th className="py-3 px-3 text-center border-r border-slate-200/80 dark:border-slate-700/80">Wilayah</th>
                 <th className="py-3 px-3 text-center border-r border-slate-200/80 dark:border-slate-700/80">Tanggal Pasang Manual</th>
+                <th className="py-3 px-3 text-center border-r border-slate-200/80 dark:border-slate-700/80">Tgl Masuk Sistem</th>
                 <th className="py-3 px-3 text-center bg-teal-50/70 dark:bg-teal-950/30 border-r border-slate-200/80 dark:border-slate-700/80">Ø40</th>
                 <th className="py-3 px-3 text-center bg-teal-50/70 dark:bg-teal-950/30 border-r border-slate-200/80 dark:border-slate-700/80">Ø60</th>
                 <th className="py-3 px-3 text-center bg-teal-50/70 dark:bg-teal-950/30 border-r border-slate-200/80 dark:border-slate-700/80">Ø80</th>
-                <th className={`py-3 px-3 text-center bg-teal-50/70 dark:bg-teal-950/30 ${isAdmin ? 'border-r border-slate-200/80 dark:border-slate-700/80' : ''}`}>Ø100</th>
+                <th className="py-3 px-3 text-center bg-teal-50/70 dark:bg-teal-950/30 border-r border-slate-200/80 dark:border-slate-700/80">Ø100</th>
+                <th className={`py-3 px-3 text-center ${isAdmin ? 'border-r border-slate-200/80 dark:border-slate-700/80' : ''}`}>Nama Penginput</th>
                 {isAdmin && (
                   <th className="py-3 px-3 text-center">Aksi</th>
                 )}
@@ -455,14 +471,14 @@ export default function MasterDataPasangManualView() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {isLoading ? (
                 <tr>
-                  <td colSpan={isAdmin ? 9 : 8} className="py-12 text-center text-slate-400">
+                  <td colSpan={isAdmin ? 11 : 10} className="py-12 text-center text-slate-400">
                     <RefreshCw className="w-6 h-6 animate-spin mx-auto text-teal-500 mb-2" />
                     Memuat master data pasang manual...
                   </td>
                 </tr>
               ) : dataList.length === 0 ? (
                 <tr>
-                  <td colSpan={isAdmin ? 9 : 8} className="py-12 text-center text-slate-400">
+                  <td colSpan={isAdmin ? 11 : 10} className="py-12 text-center text-slate-400">
                     Tidak ada data pasang manual yang sesuai dengan pencarian atau filter.
                   </td>
                 </tr>
@@ -483,6 +499,9 @@ export default function MasterDataPasangManualView() {
                     </td>
                     <td className="py-2.5 px-3 text-center font-mono text-slate-600 dark:text-slate-400 border-r border-slate-200/70 dark:border-slate-800/70">
                       {formatDate(row.tanggalPasangManual)}
+                    </td>
+                    <td className="py-2.5 px-3 text-center font-mono text-slate-500 dark:text-slate-400 border-r border-slate-200/70 dark:border-slate-800/70">
+                      {formatDateWib(row.createdAt)}
                     </td>
                     <td className="py-2.5 px-3 text-center font-mono border-r border-slate-200/70 dark:border-slate-800/70">
                       {(row.diameter40 || 0) > 0 ? (
@@ -505,12 +524,15 @@ export default function MasterDataPasangManualView() {
                         <span className="text-slate-300 dark:text-slate-600 font-normal">0</span>
                       )}
                     </td>
-                    <td className={`py-2.5 px-3 text-center font-mono ${isAdmin ? 'border-r border-slate-200/70 dark:border-slate-800/70' : ''}`}>
+                    <td className="py-2.5 px-3 text-center font-mono border-r border-slate-200/70 dark:border-slate-800/70">
                       {(row.diameter100 || 0) > 0 ? (
                         <span className="text-slate-900 dark:text-slate-100 font-bold">{row.diameter100}</span>
                       ) : (
                         <span className="text-slate-300 dark:text-slate-600 font-normal">0</span>
                       )}
+                    </td>
+                    <td className={`py-2.5 px-3 text-center font-semibold text-slate-700 dark:text-slate-300 ${isAdmin ? 'border-r border-slate-200/70 dark:border-slate-800/70' : ''}`}>
+                      {row.namaPenginput || '-'}
                     </td>
                     {isAdmin && (
                       <td className="py-2.5 px-3 text-center">

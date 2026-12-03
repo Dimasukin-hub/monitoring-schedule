@@ -837,7 +837,7 @@ export async function GET(request: NextRequest) {
         { header: 'Diameter 60', key: 'diameter60', width: 14 },
         { header: 'Diameter 80', key: 'diameter80', width: 14 },
         { header: 'Diameter 100', key: 'diameter100', width: 14 },
-        { header: 'Lookup Status', key: 'lookupStatus', width: 16 },
+        { header: 'Nama Penginput', key: 'namaPenginput', width: 18 },
       ];
       wsDataOrder.columns = orderColumns;
       const orderHeaderRow = wsDataOrder.getRow(1);
@@ -863,7 +863,7 @@ export async function GET(request: NextRequest) {
           qtyD60: Number(ord.diameter60) || 0,
           qtyD80: Number(ord.diameter80) || 0,
           qtyD100: Number(ord.diameter100) || 0,
-          lookupStatus: ord.lookupStatus || 'A. GOOD',
+          namaPenginput: ord.namaPenginput || '-',
         });
         row.height = 20;
         const isOdd = idx % 2 === 1;

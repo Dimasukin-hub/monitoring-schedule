@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
       { header: 'Ø60 (pcs)', key: 'diameter60', width: 12 },
       { header: 'Ø80 (pcs)', key: 'diameter80', width: 12 },
       { header: 'Ø100 (pcs)', key: 'diameter100', width: 12 },
+      { header: 'Nama Penginput', key: 'namaPenginput', width: 18 },
       { header: 'Keterangan', key: 'keterangan', width: 25 },
     ];
 
@@ -57,6 +58,7 @@ export async function GET(request: NextRequest) {
       diameter60: 0,
       diameter80: 0,
       diameter100: 0,
+      namaPenginput: 'User Wilayah',
       keterangan: 'Mutasi gorong-gorong antar petak',
     });
     sampleRow.font = { italic: true, color: { argb: 'FF6B7280' }, size: 9 };

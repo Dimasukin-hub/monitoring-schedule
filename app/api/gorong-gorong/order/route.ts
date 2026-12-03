@@ -362,6 +362,7 @@ export async function POST(request: NextRequest) {
               diameter60: d.qtyD60 || 0,
               diameter80: d.qtyD80 || 0,
               diameter100: d.qtyD100 || 0,
+              namaPenginput: d.createdBy || null,
             },
           });
         } else if (d.jenisTransaksi === 'DROP') {
@@ -386,6 +387,7 @@ export async function POST(request: NextRequest) {
                 diameter60: d.qtyD60 || 0,
                 diameter80: d.qtyD80 || 0,
                 diameter100: d.qtyD100 || 0,
+                namaPenginput: d.createdBy || null,
                 keterangan: (d as any).keterangan || null,
               },
             });
@@ -410,6 +412,7 @@ export async function POST(request: NextRequest) {
               diameter60: d.qtyD60 || 0,
               diameter80: d.qtyD80 || 0,
               diameter100: d.qtyD100 || 0,
+              namaPenginput: d.createdBy || null,
             },
           });
         } else if (d.jenisTransaksi === 'PASANG_MANUAL') {
@@ -424,6 +427,7 @@ export async function POST(request: NextRequest) {
               diameter60: d.qtyD60 || 0,
               diameter80: d.qtyD80 || 0,
               diameter100: d.qtyD100 || 0,
+              namaPenginput: d.createdBy || null,
             },
           });
         }
@@ -963,6 +967,7 @@ async function applyTransactionImpact(d: {
   qtyD80: number;
   qtyD100: number;
   keterangan?: string | null;
+  namaPenginput?: string | null;
 }) {
   try {
     if (d.jenisTransaksi === 'ORDER') {
@@ -976,6 +981,7 @@ async function applyTransactionImpact(d: {
           diameter60: d.qtyD60 || 0,
           diameter80: d.qtyD80 || 0,
           diameter100: d.qtyD100 || 0,
+          namaPenginput: d.namaPenginput || null,
         },
       });
     } else if (d.jenisTransaksi === 'DROP') {
@@ -998,6 +1004,7 @@ async function applyTransactionImpact(d: {
             diameter60: d.qtyD60 || 0,
             diameter80: d.qtyD80 || 0,
             diameter100: d.qtyD100 || 0,
+            namaPenginput: d.namaPenginput || null,
             keterangan: d.keterangan || null,
           },
         });
@@ -1020,6 +1027,7 @@ async function applyTransactionImpact(d: {
           diameter60: d.qtyD60 || 0,
           diameter80: d.qtyD80 || 0,
           diameter100: d.qtyD100 || 0,
+          namaPenginput: d.namaPenginput || null,
         },
       });
     } else if (d.jenisTransaksi === 'PASANG_MANUAL') {
@@ -1033,6 +1041,7 @@ async function applyTransactionImpact(d: {
           diameter60: d.qtyD60 || 0,
           diameter80: d.qtyD80 || 0,
           diameter100: d.qtyD100 || 0,
+          namaPenginput: d.namaPenginput || null,
         },
       });
     }
@@ -1259,6 +1268,8 @@ export async function PUT(request: NextRequest) {
       qtyD60: newQtyD60,
       qtyD80: newQtyD80,
       qtyD100: newQtyD100,
+      keterangan: existing.keterangan,
+      namaPenginput: existing.createdBy || null,
     });
 
     // 3. Update data pada record TransaksiGorongGorong

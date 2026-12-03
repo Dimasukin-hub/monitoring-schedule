@@ -80,6 +80,7 @@ export async function POST(request: NextRequest) {
     let colD60 = -1;
     let colD80 = -1;
     let colD100 = -1;
+    let colPenginput = -1;
 
     for (let r = 0; r < Math.min(10, rawData.length); r++) {
       const row = rawData[r] || [];
@@ -92,6 +93,7 @@ export async function POST(request: NextRequest) {
         if (text.includes('60')) colD60 = c;
         if (text.includes('80')) colD80 = c;
         if (text.includes('100')) colD100 = c;
+        if (text.includes('penginput')) colPenginput = c;
       }
       if (colLokasi !== -1) {
         headerRowIdx = r;
@@ -143,6 +145,9 @@ export async function POST(request: NextRequest) {
         continue;
       }
 
+      const rawPenginput = colPenginput !== -1 && row[colPenginput] ? String(row[colPenginput]).trim() : '';
+      const namaPenginput = rawPenginput && rawPenginput !== '-' ? rawPenginput : null;
+
       rowsToInsert.push({
         lokasi,
         wilayah,
@@ -151,6 +156,7 @@ export async function POST(request: NextRequest) {
         diameter60: d60,
         diameter80: d80,
         diameter100: d100,
+        namaPenginput,
       });
     }
 

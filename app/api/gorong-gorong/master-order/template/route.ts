@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
       { header: 'Ø60 (pcs)', key: 'diameter60', width: 12 },
       { header: 'Ø80 (pcs)', key: 'diameter80', width: 12 },
       { header: 'Ø100 (pcs)', key: 'diameter100', width: 12 },
-      { header: 'Lookup Status', key: 'lookupStatus', width: 16 },
+      { header: 'Nama Penginput', key: 'namaPenginput', width: 18 },
     ];
 
     const headerRow = worksheet.getRow(1);

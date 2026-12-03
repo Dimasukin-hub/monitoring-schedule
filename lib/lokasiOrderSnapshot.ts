@@ -1097,23 +1097,15 @@ export async function syncMasterDataOrderFromWorkbook(
   const ws = wb.Sheets[match];
   if (!ws) return 0;
 
-  // 1. Ambil map lookup MasterStatusLokasi (strucPlant) dan LokasiOrderGorongGorong (dsmSt)
-  const [statusLokasiList, lokasiOrderList] = await Promise.all([
-    prisma.masterStatusLokasi.findMany({ select: { lokasi: true, strucPlant: true } }),
-    prisma.lokasiOrderGorongGorong.findMany({ select: { lokasi: true, dsmSt: true } }),
-  ]);
+  // 1. Ambil map lookup MasterStatusLokasi (strucPlant)
+  const statusLokasiList = await prisma.masterStatusLokasi.findMany({
+    select: { lokasi: true, strucPlant: true },
+  });
 
   const strucPlantMap = new Map<string, string>();
   for (const s of statusLokasiList) {
     const val = s.strucPlant;
     if (val) strucPlantMap.set(s.lokasi.trim().toUpperCase(), val.trim().toUpperCase());
-  }
-
-  const dsmStMap = new Map<string, string>();
-  for (const l of lokasiOrderList) {
-    if (l.dsmSt && l.dsmSt !== '-') {
-      dsmStMap.set(l.lokasi.trim().toUpperCase(), l.dsmSt.trim());
-    }
   }
 
   // 2. Deteksi posisi kolom header secara dinamis (mendukung format PG1 lama 10 kolom, template resmi baru, dan format bebas)
@@ -1127,7 +1119,7 @@ export async function syncMasterDataOrderFromWorkbook(
   let cD60 = -1;
   let cD80 = -1;
   let cD100 = -1;
-  let cLookup = -1;
+  let cPenginput = -1;
   let headerRow = -1;
 
   for (let r = range.s.r; r <= Math.min(range.s.r + 10, range.e.r); r++) {
@@ -1148,7 +1140,7 @@ export async function syncMasterDataOrderFromWorkbook(
       else if (text.includes('80') || text.includes('d80') || text.includes('ø80')) cD80 = c;
       else if (text.includes('60') || text.includes('d60') || text.includes('ø60')) cD60 = c;
       else if (text.includes('40') || text.includes('d40') || text.includes('ø40')) cD40 = c;
-      else if (text.includes('lookup') || text.includes('status lookup')) cLookup = c;
+      else if (text.includes('penginput')) cPenginput = c;
     }
     if (cLokasi !== -1) break;
   }
@@ -1179,10 +1171,10 @@ export async function syncMasterDataOrderFromWorkbook(
     headerRow = 0;
     if (cKeterangan !== -1) {
       cArea = 1; cLokasi = 2; cWilayah = 3; cTanggal = 5;
-      cD40 = 6; cD60 = 7; cD80 = 8; cD100 = 9; cLookup = 10;
+      cD40 = 6; cD60 = 7; cD80 = 8; cD100 = 9; cPenginput = 10;
     } else {
       cArea = 0; cLokasi = 1; cWilayah = 2; cTanggal = 3;
-      cD40 = 4; cD60 = 5; cD80 = 6; cD100 = 7; cLookup = 8;
+      cD40 = 4; cD60 = 5; cD80 = 6; cD100 = 7; cPenginput = 8;
     }
   }
 
@@ -1260,10 +1252,9 @@ export async function syncMasterDataOrderFromWorkbook(
     // Jika lokasi tidak memiliki wilayah atau masuk daftar tanpa wilayah, simpan dengan wilayah = null agar masuk Total Semua Wilayah
     const wilayah = isLocationWithoutWilayah(lokStr) ? null : rawFoundWil;
 
-    // Lookup 2: Lookup Status dari LokasiOrderGorongGorong.dsmSt (jika tidak ditemukan -> fallback ke sel sheet)
-    const rawLookup = getCellVal(r, cLookup);
-    const sheetLookup = rawLookup ? String(rawLookup).trim() : null;
-    const lookupStatus = dsmStMap.get(lokStr) || sheetLookup || null;
+    // Lookup 2: Nama Penginput dari kolom sheet (opsional)
+    const rawPenginput = getCellVal(r, cPenginput);
+    const namaPenginput = rawPenginput && String(rawPenginput).trim() !== '-' ? String(rawPenginput).trim() : null;
 
     dataOrderRows.push({
       area: area || null,
@@ -1274,7 +1265,7 @@ export async function syncMasterDataOrderFromWorkbook(
       diameter60: Math.round(d60),
       diameter80: Math.round(d80),
       diameter100: Math.round(d100),
-      lookupStatus,
+      namaPenginput,
     });
   }
 
@@ -1338,6 +1329,7 @@ export async function syncMasterDataDropFromWorkbook(
   let cD60 = -1;
   let cD80 = -1;
   let cD100 = -1;
+  let cPenginputDrop = -1;
   let headerRow = -1;
 
   for (let r = range.s.r; r <= Math.min(range.s.r + 10, range.e.r); r++) {
@@ -1361,6 +1353,8 @@ export async function syncMasterDataDropFromWorkbook(
         cD60 = c;
       } else if (text.includes('40') || text.includes('d40') || text.includes('ø40')) {
         cD40 = c;
+      } else if (text.includes('penginput')) {
+        cPenginputDrop = c;
       }
     }
     if (cLokasi !== -1) break;
@@ -1469,6 +1463,10 @@ export async function syncMasterDataDropFromWorkbook(
     const sheetWil = rawWil ? String(rawWil).trim().toUpperCase() : null;
     const wilayah = strucPlantMap.get(lokStr) || sheetWil || null;
 
+    const rawPenginputDrop = getCellVal(r, cPenginputDrop);
+    const namaPenginputDrop =
+      rawPenginputDrop && String(rawPenginputDrop).trim() !== '-' ? String(rawPenginputDrop).trim() : null;
+
     dataDropRows.push({
       lokasi: lokStr,
       wilayah,
@@ -1477,6 +1475,7 @@ export async function syncMasterDataDropFromWorkbook(
       diameter60: Math.round(d60),
       diameter80: Math.round(d80),
       diameter100: Math.round(d100),
+      namaPenginput: namaPenginputDrop,
     });
   }
 
@@ -1546,6 +1545,7 @@ export async function syncMasterDataPindahFromWorkbook(
   let cD60 = -1;
   let cD80 = -1;
   let cD100 = -1;
+  let cPenginputPindah = -1;
   let cKeterangan = -1;
   let headerRow = -1;
 
@@ -1579,6 +1579,8 @@ export async function syncMasterDataPindahFromWorkbook(
         cD60 = c;
       } else if (text.includes('40') || text.includes('d40') || text.includes('ø40')) {
         cD40 = c;
+      } else if (text.includes('penginput')) {
+        cPenginputPindah = c;
       } else if (text.includes('keterangan') || text.includes('ket') || text.includes('catatan')) {
         cKeterangan = c;
       }
@@ -1690,6 +1692,10 @@ export async function syncMasterDataPindahFromWorkbook(
     const sheetWilPenerima = rawWilPenerima ? String(rawWilPenerima).trim().toUpperCase() : null;
     const wilayahPenerima = strucPlantMap.get(penerimaStr) || sheetWilPenerima || null;
 
+    const rawPenginputPindah = getCellVal(r, cPenginputPindah);
+    const namaPenginputPindah =
+      rawPenginputPindah && String(rawPenginputPindah).trim() !== '-' ? String(rawPenginputPindah).trim() : null;
+
     const rawKet = getCellVal(r, cKeterangan);
     const keterangan = rawKet ? String(rawKet).trim() : null;
 
@@ -1703,6 +1709,7 @@ export async function syncMasterDataPindahFromWorkbook(
       diameter60: Math.round(d60),
       diameter80: Math.round(d80),
       diameter100: Math.round(d100),
+      namaPenginput: namaPenginputPindah,
       keterangan,
     });
   }

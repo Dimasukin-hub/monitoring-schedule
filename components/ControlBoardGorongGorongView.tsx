@@ -30,6 +30,7 @@ import {
 interface TableRow {
   rawDate: string;
   tanggal: string;
+  wilayah?: string;
   lokasi: string;
   d40Manual: number;
   d40Sap: number;
@@ -771,6 +772,9 @@ export default function ControlBoardGorongGorongView() {
                   Tanggal
                 </th>
                 <th rowSpan={3} className="px-3.5 py-2 border-r border-slate-200 dark:border-slate-700 text-center">
+                  Wilayah
+                </th>
+                <th rowSpan={3} className="px-3.5 py-2 border-r border-slate-200 dark:border-slate-700 text-center">
                   Lokasi
                 </th>
                 <th colSpan={8} className="px-3 py-1.5 border-r border-slate-200 dark:border-slate-700 text-center bg-slate-200/60 dark:bg-slate-700/60">
@@ -813,7 +817,7 @@ export default function ControlBoardGorongGorongView() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-800 dark:text-slate-200 font-mono">
               {paginatedData.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-8 text-center text-slate-400 font-sans italic text-xs">
+                  <td colSpan={13} className="py-8 text-center text-slate-400 font-sans italic text-xs">
                     {loading ? 'Memuat data verifikasi...' : 'Tidak ada data verifikasi yang sesuai.'}
                   </td>
                 </tr>
@@ -838,6 +842,9 @@ export default function ControlBoardGorongGorongView() {
                       </td>
                       <td className="px-3.5 py-2 border-r border-slate-200/70 dark:border-slate-800/70 text-center text-slate-600 dark:text-slate-400 text-xs">
                         {row.tanggal}
+                      </td>
+                      <td className="px-3.5 py-2 border-r border-slate-200/70 dark:border-slate-800/70 text-center font-semibold font-sans text-slate-700 dark:text-slate-300 text-xs">
+                        {row.wilayah || '-'}
                       </td>
                       <td className="px-3.5 py-2 border-r border-slate-200/70 dark:border-slate-800/70 text-center font-bold font-sans text-xs">
                         {row.lokasi}

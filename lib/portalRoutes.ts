@@ -375,19 +375,22 @@ export const SULAM_ROUTES = {
   // Menu 1: Monitoring Sulam
   monitor: '/sulam/monitor-sulam',
 
-  // Menu 2: Form Order Sulam
-  formOrder: '/sulam/form-order-sulam',
-  formDrop: '/sulam/form-drop-sulam',
-  formReal: '/sulam/form-realisasi-sulam',
+  // Menu 2: Form Input (3 sub-menu)
+  formOrder: '/sulam/form-input/form-order-sulam',
+  formDrop: '/sulam/form-input/form-drop-sulam',
+  formReal: '/sulam/form-input/form-realisasi-sulam',
 
-  // Menu 3: Master Data
+  // Menu 3: Approval Order
+  approvalOrder: '/sulam/approval-order',
+
+  // Menu 4: Master Data
   masterStatusLokasi: '/sulam/master-data/master-status-lokasi',
   masterOrder: '/sulam/master-data/master-data-order-sulam',
   masterDrop: '/sulam/master-data/master-data-drop-bibit',
   masterReal: '/sulam/master-data/master-data-real-sulam',
   masterSpek: '/sulam/master-data/master-data-spek-bibit-sulam',
 
-  // Menu 4: Manajemen User
+  // Menu 5: Manajemen User
   userManagement: '/sulam/manajemen-user',
 } as const;
 
@@ -395,13 +398,18 @@ export function getSulamRoute(activeTab: string, subTab?: string): string {
   switch (activeTab) {
     case 'monitor_sulam':
       return SULAM_ROUTES.monitor;
-    case 'form_order_sulam':
     case 'form_input':
+      if (subTab === 'form_drop_sulam' || subTab === 'form_drop') return SULAM_ROUTES.formDrop;
+      if (subTab === 'form_realisasi_sulam' || subTab === 'form_realisasi') return SULAM_ROUTES.formReal;
+      return SULAM_ROUTES.formOrder;
+    case 'form_order_sulam':
       return SULAM_ROUTES.formOrder;
     case 'form_drop_sulam':
       return SULAM_ROUTES.formDrop;
     case 'form_realisasi_sulam':
       return SULAM_ROUTES.formReal;
+    case 'approval_order':
+      return SULAM_ROUTES.approvalOrder;
     case 'master_data':
     case 'master_data_sulam':
       if (subTab === 'master_order') return SULAM_ROUTES.masterOrder;
