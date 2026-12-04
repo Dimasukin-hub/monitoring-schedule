@@ -35,7 +35,6 @@ export async function GET(request: NextRequest) {
       ? yearParam.split(',').map((y) => parseInt(y.trim(), 10)).filter((y) => !isNaN(y))
       : [2026];
     const isYearMatching = (yr: number) => isAllYears || targetYears.includes(yr);
-    const targetYear = targetYears[0] || 2026;
 
     const statusParam = searchParams.get('status');
     const prioritasParam = searchParams.get('prioritas');
@@ -619,7 +618,7 @@ export async function GET(request: NextRequest) {
     const pctKedatanganOpen = openOrderSum > 0 ? parseFloat(((openDropSum / openOrderSum) * 100).toFixed(1)) : 0;
     const pctPemasanganOpen = openDropSum > 0 ? parseFloat(((openPasangSum / openDropSum) * 100).toFixed(1)) : 0;
 
-    // 2. Data Tren Bulanan untuk Grafik (Murni dari Tahun yang dipilih: targetYear 2026 atau 2025)
+    // 2. Data Tren Bulanan untuk Grafik (Mengikuti LokasiOrderGorongGorong status Open, -, dan Close sesuai filter tahun)
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     const monthlyData = months.map((m, idx) => ({
       month: m,
@@ -634,13 +633,24 @@ export async function GET(request: NextRequest) {
       pctPasang: 0,
     }));
 
-    // Diambil dari dbLokasiOrder berdasarkan targetYear
+    const isAllowedMonthlyStatus = (stVal: string | null | undefined) => {
+      const st = (stVal || '-').trim().toLowerCase();
+      return st === 'open' || st === '-' || st === 'close';
+    };
+
+    const monthlyAllowedByLok = new Map<string, boolean>();
+    // Diambil murni dari LokasiOrderGorongGorong berdasarkan bulan tanggalOrder dan filter tahun aktif
     for (const row of dbLokasiOrder) {
       const lok = row.lokasi.trim().toUpperCase();
       if (isExcludedGorongGorongLocation(lok)) continue;
+      if (!isAllowedMonthlyStatus(row.statusAll)) {
+        monthlyAllowedByLok.set(lok, false);
+        continue;
+      }
+      monthlyAllowedByLok.set(lok, true);
       if (!row.tanggalOrder) continue;
       const d = parseDateSafe(row.tanggalOrder);
-      if (!d || isNaN(d.getTime()) || d.getFullYear() !== targetYear) continue;
+      if (!d || isNaN(d.getTime()) || !isYearMatching(d.getFullYear())) continue;
 
       if (wilayah && wilayah !== 'ALL') {
         const wList = wilayah.split(',').map((w) => w.trim().toUpperCase()).filter(Boolean);
@@ -660,6 +670,7 @@ export async function GET(request: NextRequest) {
 
       for (const diaItem of diaList) {
         if (selectedDia && diaItem.dia !== selectedDia) continue;
+        if (!isAllowedMonthlyStatus(diaItem.status)) continue;
         monthlyData[mIdx].order += diaItem.ord;
         monthlyData[mIdx].drop += diaItem.drop;
         monthlyData[mIdx].pasangSap += diaItem.psap;
@@ -667,14 +678,14 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Tambahkan transaksi dinamis dari form input (allTrx) ke grafik bulanan
-    const trxManualByMonth: number[] = new Array(12).fill(0);
+    // Tambahkan transaksi dinamis dari form input (allTrx) yang belum tersinkron ke tabel master
     for (const trx of allTrx) {
       const lok = trx.lokasi.trim().toUpperCase();
       if (isExcludedGorongGorongLocation(lok)) continue;
+      if (monthlyAllowedByLok.get(lok) === false) continue;
       if (!trx.tanggal) continue;
       const d = new Date(trx.tanggal);
-      if (isNaN(d.getTime()) || d.getFullYear() !== targetYear) continue;
+      if (isNaN(d.getTime()) || !isYearMatching(d.getFullYear())) continue;
 
       if (wilayah && wilayah !== 'ALL') {
         const wList = wilayah.split(',').map((w) => w.trim().toUpperCase()).filter(Boolean);
@@ -703,7 +714,6 @@ export async function GET(request: NextRequest) {
         if (!linkedManualTrxIds.has(trx.id)) {
           monthlyData[mIdx].pasangManual += qty;
         }
-        trxManualByMonth[mIdx] += qty;
       }
     }
 
@@ -711,14 +721,14 @@ export async function GET(request: NextRequest) {
     let runningPasang = 0;
     for (let i = 0; i < monthlyData.length; i++) {
       const m = monthlyData[i];
-      // Terpasang bulanan: baseline pasangSap + transaksi manual form baru di bulan tersebut
-      m.totalPasang = m.pasangSap + trxManualByMonth[i];
+      // Terpasang (SAP) bulanan murni dari LokasiOrderGorongGorong (pasangSap)
+      m.totalPasang = m.pasangSap;
       runningDrop += m.drop;
       runningPasang += m.totalPasang;
       m.saldo = Math.max(0, runningDrop - runningPasang);
       // % Kedatangan Murni Fisik (Drop / Order)
       m.pctKedatangan = m.order > 0 ? parseFloat(((m.drop / m.order) * 100).toFixed(1)) : 0;
-      // % Pasang Murni Fisik (Total Pasang / Drop)
+      // % Pasang Murni Fisik (Terpasang SAP / Drop)
       m.pctPasang = m.drop > 0 ? parseFloat(((m.totalPasang / m.drop) * 100).toFixed(1)) : 0;
     }
 
