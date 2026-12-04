@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '@/components/AuthProvider';
+import { useTheme } from '@/components/ThemeProvider';
 import {
   TrendingUp,
   Package,
@@ -139,6 +140,8 @@ let cachedMonitoringData: any = null;
 
 export default function MonitorGorongGorongView() {
   const { user, isAdmin, canEditOpenCloseStatus } = useAuth();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const [activeTableTab, setActiveTableTab] = useState<'order' | 'belum_order'>('order');
   const [selectedWilayah, setSelectedWilayah] = useState<string[]>([]);
   const [selectedStatusOpenClose, setSelectedStatusOpenClose] = useState<string[]>([]);
@@ -845,10 +848,15 @@ export default function MonitorGorongGorongView() {
       }
     }
 
-    const COLORS = [
-      '#10B981', '#009EE2', '#F58220', '#8B5CF6', '#EC4899',
-      '#06B6D4', '#EAB308', '#6366F1', '#14B8A6', '#F43F5E'
-    ];
+    const COLORS = isDark
+      ? [
+          '#10B981', '#009EE2', '#F58220', '#8B5CF6', '#EC4899',
+          '#06B6D4', '#EAB308', '#6366F1', '#14B8A6', '#F43F5E',
+        ]
+      : [
+          '#059669', '#0284C7', '#EA580C', '#7C3AED', '#DB2777',
+          '#0891B2', '#CA8A04', '#4F46E5', '#0D9488', '#E11D48',
+        ];
 
     const chartData = Object.entries(umurLuasMap)
       .map(([uStr, luas], idx) => {
@@ -1693,7 +1701,7 @@ export default function MonitorGorongGorongView() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6 w-full max-w-full overflow-x-hidden animate-in fade-in duration-300 pb-28 sm:pb-12">
+    <div className="space-y-4 sm:space-y-6 w-full max-w-full overflow-x-clip animate-in fade-in duration-300 pb-28 sm:pb-12">
       {/* 1. HEADER SECTION & FILTER BAR */}
       <div className="relative z-30 flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-5 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-xs backdrop-blur-md">
         <div>
@@ -1956,7 +1964,7 @@ export default function MonitorGorongGorongView() {
       {/* 3. PANEL GRAFIK KOMPARASI & TREN TERPADU (DONUT FC OPEN, TREN BULANAN/WILAYAH, & LIST WILAYAH) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* PANEL KIRI: Grafik Donat Proporsi Luas FC Open (Ha) Berdasarkan Kelompok Umur Bulan (Ukuran Proporsional Penuh) */}
-        <div className="lg:col-span-3 p-4 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-xs backdrop-blur-md flex flex-col justify-between">
+        <div className="lg:col-span-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2 w-full mb-1">
             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate" title="Distribusi Lokasi FC Proses Pasang">
               Distribusi Lokasi FC Proses Pasang
@@ -2012,7 +2020,7 @@ export default function MonitorGorongGorongView() {
         </div>
 
         {/* PANEL TENGAH: Grafik Tren Bulanan & Per Wilayah (Chart Utama di Tengah) */}
-        <div className="lg:col-span-6 p-4 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-xs backdrop-blur-md flex flex-col justify-between">
+        <div className="lg:col-span-6 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 shadow-sm flex flex-col justify-between">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -2072,22 +2080,32 @@ export default function MonitorGorongGorongView() {
                 data={(chartViewMode === 'monthly' ? monthlyChartData : sortedWilayahBreakdown) as any[]}
                 margin={{ top: 10, right: 15, left: -15, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke={isDark ? '#334155' : '#cbd5e1'}
+                  opacity={isDark ? 0.35 : 0.8}
+                />
                 <XAxis
                   dataKey={chartViewMode === 'monthly' ? 'month' : 'wilayah'}
-                  tick={{ fontSize: 11, fontWeight: 600 }}
+                  tick={{ fontSize: 11, fontWeight: 700, fill: isDark ? '#cbd5e1' : '#1e293b' }}
+                  axisLine={{ stroke: isDark ? '#475569' : '#94a3b8' }}
+                  tickLine={{ stroke: isDark ? '#475569' : '#94a3b8' }}
                 />
                 <YAxis
                   yAxisId="left"
-                  tick={{ fontSize: 11 }}
+                  tick={{ fontSize: 11, fontWeight: 600, fill: isDark ? '#cbd5e1' : '#1e293b' }}
+                  axisLine={{ stroke: isDark ? '#475569' : '#94a3b8' }}
+                  tickLine={{ stroke: isDark ? '#475569' : '#94a3b8' }}
                   tickFormatter={(val: number) => (val >= 1000 ? `${(val / 1000).toFixed(1)}k` : String(val))}
                 />
                 <YAxis
                   yAxisId="right"
                   orientation="right"
                   unit="%"
-                  tick={{ fontSize: 11 }}
-                  stroke="#8B5CF6"
+                  tick={{ fontSize: 11, fontWeight: 700, fill: isDark ? '#a78bfa' : '#6d28d9' }}
+                  stroke={isDark ? '#8B5CF6' : '#6D28D9'}
+                  axisLine={{ stroke: isDark ? '#475569' : '#94a3b8' }}
+                  tickLine={{ stroke: isDark ? '#475569' : '#94a3b8' }}
                   domain={[0, (dataMax: number) => Math.max(100, Math.ceil(dataMax * 1.15))]}
                 />
                 <Tooltip content={<CustomChartTooltip />} />
@@ -2095,16 +2113,16 @@ export default function MonitorGorongGorongView() {
                   content={() => (
                     <div className="flex flex-wrap items-center justify-center gap-4 pt-2 text-[11px] font-semibold select-none">
                       {[
-                        { key: 'order', label: 'Order', color: '#F58220', isLine: false },
-                        { key: 'drop', label: 'Drop (Kedatangan)', color: '#00873D', isLine: false },
+                        { key: 'order', label: 'Order', color: isDark ? '#F58220' : '#EA580C', isLine: false },
+                        { key: 'drop', label: 'Drop (Kedatangan)', color: isDark ? '#10B981' : '#00873D', isLine: false },
                         {
                           key: 'totalPasang',
                           label: chartViewMode === 'monthly' ? 'Terpasang (SAP)' : 'Terpasang (Max)',
-                          color: '#009EE2',
+                          color: isDark ? '#009EE2' : '#0284C7',
                           isLine: false,
                         },
-                        { key: 'pctKedatangan', label: '% Kedatangan', color: '#8B5CF6', isLine: true },
-                        { key: 'pctPasang', label: '% Pasang', color: '#0D9488', isLine: true },
+                        { key: 'pctKedatangan', label: '% Kedatangan', color: isDark ? '#8B5CF6' : '#6D28D9', isLine: true },
+                        { key: 'pctPasang', label: '% Pasang', color: isDark ? '#14B8A6' : '#0F766E', isLine: true },
                       ].map((it) => {
                         const isHidden = !!hiddenSeries[it.key];
                         return (
@@ -2136,13 +2154,13 @@ export default function MonitorGorongGorongView() {
                     </div>
                   )}
                 />
-                <Bar yAxisId="left" dataKey="order" name="Order" fill="#F58220" radius={[4, 4, 0, 0]} maxBarSize={32} hide={hiddenSeries['order']} />
-                <Bar yAxisId="left" dataKey="drop" name="Drop (Kedatangan)" fill="#00873D" radius={[4, 4, 0, 0]} maxBarSize={32} hide={hiddenSeries['drop']} />
+                <Bar yAxisId="left" dataKey="order" name="Order" fill={isDark ? '#F58220' : '#EA580C'} radius={[4, 4, 0, 0]} maxBarSize={32} hide={hiddenSeries['order']} />
+                <Bar yAxisId="left" dataKey="drop" name="Drop (Kedatangan)" fill={isDark ? '#10B981' : '#00873D'} radius={[4, 4, 0, 0]} maxBarSize={32} hide={hiddenSeries['drop']} />
                 <Bar
                   yAxisId="left"
                   dataKey="totalPasang"
                   name={chartViewMode === 'monthly' ? 'Terpasang (SAP)' : 'Terpasang (Max)'}
-                  fill="#009EE2"
+                  fill={isDark ? '#009EE2' : '#0284C7'}
                   radius={[4, 4, 0, 0]}
                   maxBarSize={32}
                   hide={hiddenSeries['totalPasang']}
@@ -2152,9 +2170,9 @@ export default function MonitorGorongGorongView() {
                   type="linear"
                   dataKey="pctKedatangan"
                   name="% Kedatangan"
-                  stroke="#8B5CF6"
-                  strokeWidth={2.5}
-                  dot={{ r: 3.5, fill: '#8B5CF6', strokeWidth: 1.5, stroke: '#fff' }}
+                  stroke={isDark ? '#8B5CF6' : '#6D28D9'}
+                  strokeWidth={isDark ? 2.5 : 3}
+                  dot={{ r: 4, fill: isDark ? '#8B5CF6' : '#6D28D9', strokeWidth: 1.5, stroke: isDark ? '#0f172a' : '#ffffff' }}
                   activeDot={{ r: 6 }}
                   hide={hiddenSeries['pctKedatangan']}
                 />
@@ -2163,9 +2181,9 @@ export default function MonitorGorongGorongView() {
                   type="linear"
                   dataKey="pctPasang"
                   name="% Pasang"
-                  stroke="#0D9488"
-                  strokeWidth={2.5}
-                  dot={{ r: 3.5, fill: '#0D9488', strokeWidth: 1.5, stroke: '#fff' }}
+                  stroke={isDark ? '#14B8A6' : '#0F766E'}
+                  strokeWidth={isDark ? 2.5 : 3}
+                  dot={{ r: 4, fill: isDark ? '#14B8A6' : '#0F766E', strokeWidth: 1.5, stroke: isDark ? '#0f172a' : '#ffffff' }}
                   activeDot={{ r: 6 }}
                   hide={hiddenSeries['pctPasang']}
                 />
@@ -2175,7 +2193,7 @@ export default function MonitorGorongGorongView() {
         </div>
 
         {/* PANEL KANAN: Card Ringkasan per Wilayah / List Wilayah (AW01 - AW07) */}
-        <div className="lg:col-span-3 p-4 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-xs backdrop-blur-md flex flex-col justify-between">
+        <div className="lg:col-span-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
@@ -2243,7 +2261,7 @@ export default function MonitorGorongGorongView() {
       {/* 3.5 PANEL REALISASI HARI INI: 2 DONUT (30%), GRAFIK BATANG AW01-AW07 (40%), & TABEL TRANSAKSI (30%) */}
       <div className="grid grid-cols-1 lg:grid-cols-10 gap-4 items-stretch">
         {/* KOLOM KIRI (30% -> col-span-3): 2 GRAFIK DONAT (DROP & PASANG MANUAL HARI INI) */}
-        <div className="lg:col-span-3 p-4 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-xs backdrop-blur-md flex flex-col justify-between">
+        <div className="lg:col-span-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2 mb-2">
             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-blue-500" />
@@ -2364,7 +2382,7 @@ export default function MonitorGorongGorongView() {
         </div>
 
         {/* KOLOM TENGAH (40% -> col-span-4): GRAFIK BATANG REALISASI HARI INI */}
-        <div className="lg:col-span-4 p-4 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-xs backdrop-blur-md flex flex-col justify-between">
+        <div className="lg:col-span-4 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2 mb-2">
             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#00873D]" />
@@ -2372,8 +2390,8 @@ export default function MonitorGorongGorongView() {
             </h4>
             <div className="flex items-center gap-3 text-[10px] font-bold select-none">
               {[
-                { key: 'drop', label: 'Drop', color: '#3B82F6' },
-                { key: 'pasangManual', label: 'Pasang Manual', color: '#10B981' },
+                { key: 'drop', label: 'Drop', color: isDark ? '#3B82F6' : '#2563EB' },
+                { key: 'pasangManual', label: 'Pasang Manual', color: isDark ? '#10B981' : '#059669' },
               ].map((it) => {
                 const isHidden = !!hiddenDailySeries[it.key];
                 return (
@@ -2401,9 +2419,23 @@ export default function MonitorGorongGorongView() {
           <div className="w-full h-[180px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={dailyRealisasiData.wilayahBarData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.15} vertical={false} />
-                <XAxis dataKey="wilayah" tick={{ fontSize: 10, fill: '#64748B', fontWeight: 600 }} />
-                <YAxis tick={{ fontSize: 10, fill: '#64748B' }} />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke={isDark ? '#334155' : '#cbd5e1'}
+                  opacity={isDark ? 0.25 : 0.8}
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="wilayah"
+                  tick={{ fontSize: 10, fill: isDark ? '#94a3b8' : '#1e293b', fontWeight: 700 }}
+                  axisLine={{ stroke: isDark ? '#475569' : '#94a3b8' }}
+                  tickLine={{ stroke: isDark ? '#475569' : '#94a3b8' }}
+                />
+                <YAxis
+                  tick={{ fontSize: 10, fill: isDark ? '#94a3b8' : '#1e293b', fontWeight: 600 }}
+                  axisLine={{ stroke: isDark ? '#475569' : '#94a3b8' }}
+                  tickLine={{ stroke: isDark ? '#475569' : '#94a3b8' }}
+                />
                 <Tooltip
                   formatter={(val: any, name: any) => [
                     `${Number(val).toLocaleString('id-ID')} pcs`,
@@ -2418,15 +2450,15 @@ export default function MonitorGorongGorongView() {
                     fontWeight: 'bold',
                   }}
                 />
-                <Bar dataKey="drop" name="drop" fill="#3B82F6" radius={[4, 4, 0, 0]} maxBarSize={18} hide={hiddenDailySeries['drop']} />
-                <Bar dataKey="pasangManual" name="pasangManual" fill="#10B981" radius={[4, 4, 0, 0]} maxBarSize={18} hide={hiddenDailySeries['pasangManual']} />
+                <Bar dataKey="drop" name="drop" fill={isDark ? '#3B82F6' : '#2563EB'} radius={[4, 4, 0, 0]} maxBarSize={18} hide={hiddenDailySeries['drop']} />
+                <Bar dataKey="pasangManual" name="pasangManual" fill={isDark ? '#10B981' : '#059669'} radius={[4, 4, 0, 0]} maxBarSize={18} hide={hiddenDailySeries['pasangManual']} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         {/* KOLOM KANAN (30% -> col-span-3): LIST REAL TRANSAKSI GORONG-GORONG HARI INI */}
-        <div className="lg:col-span-3 p-4 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-xs backdrop-blur-md flex flex-col justify-between">
+        <div className="lg:col-span-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2 mb-2">
             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate" title="List Real Transaksi Gorong-gorong Hari Ini">
               List Real Transaksi Gorong-gorong Hari Ini
@@ -2492,7 +2524,7 @@ export default function MonitorGorongGorongView() {
       {/* 4. TAB PEMILIH TABEL DATA & FILTER KONTROL */}
       <div className="relative z-40 flex flex-col gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
         {/* Baris 1: Tab Switcher (50%-50% di Mobile) & Multi-Search Box (Full-width di Mobile) */}
-        <div className={`relative flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 w-full ${isSearchDropdownOpen ? 'z-50' : 'z-20'}`}>
+        <div className={`relative flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 w-full pr-0.5 ${isSearchDropdownOpen ? 'z-50' : 'z-20'}`}>
           {/* Tab Button 1 & 2: Grid 2 Kolom Sejajar 50%-50% di Mobile */}
           <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center shrink-0">
             {/* Tab Button 1: List Lokasi Order */}
@@ -2608,34 +2640,36 @@ export default function MonitorGorongGorongView() {
 
             {/* Dropdown saran autocomplete lokasi */}
             {isSearchDropdownOpen && (
-              <div className="absolute left-0 right-0 top-full mt-1.5 max-h-56 overflow-y-auto py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl z-50 divide-y divide-slate-100 dark:divide-slate-800">
-                <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  Saran Lokasi ({searchSuggestions.length})
-                </div>
-                {searchSuggestions.length === 0 ? (
-                  <div className="px-3 py-2 text-xs text-slate-400 text-center">
-                    Lokasi tidak ditemukan
+              <div className="absolute left-0 right-0 top-full mt-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden z-50">
+                <div className="max-h-56 overflow-y-auto py-1.5 divide-y divide-slate-100 dark:divide-slate-800">
+                  <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    Saran Lokasi ({searchSuggestions.length})
                   </div>
-                ) : (
-                  searchSuggestions.map((loc) => (
-                    <button
-                      key={loc}
-                      type="button"
-                      onClick={() => {
-                        if (!selectedSearchLocations.includes(loc)) {
-                          setSelectedSearchLocations((prev) => [...prev, loc]);
-                        }
-                        setSearchQuery('');
-                        setIsSearchDropdownOpen(false);
-                        setTimeout(() => searchInputRef.current?.focus(), 50);
-                      }}
-                      className="w-full px-3 py-1.5 text-left text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 hover:text-[#00873D] transition-colors flex items-center justify-between"
-                    >
-                      <span>{loc}</span>
-                      <Plus className="w-3.5 h-3.5 text-slate-400" />
-                    </button>
-                  ))
-                )}
+                  {searchSuggestions.length === 0 ? (
+                    <div className="px-3 py-2 text-xs text-slate-400 text-center">
+                      Lokasi tidak ditemukan
+                    </div>
+                  ) : (
+                    searchSuggestions.map((loc) => (
+                      <button
+                        key={loc}
+                        type="button"
+                        onClick={() => {
+                          if (!selectedSearchLocations.includes(loc)) {
+                            setSelectedSearchLocations((prev) => [...prev, loc]);
+                          }
+                          setSearchQuery('');
+                          setIsSearchDropdownOpen(false);
+                          setTimeout(() => searchInputRef.current?.focus(), 50);
+                        }}
+                        className="w-full px-3 py-1.5 text-left text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 hover:text-[#00873D] transition-colors flex items-center justify-between"
+                      >
+                        <span>{loc}</span>
+                        <Plus className="w-3.5 h-3.5 text-slate-400" />
+                      </button>
+                    ))
+                  )}
+                </div>
               </div>
             )}
           </div>

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { syncLokasiOrderDatabase } from '@/lib/gorongGorongSyncService';
-import { verifyAdminSession, parseRecordId } from '@/lib/masterDataApiHelper';
+import { verifyAdminSession, verifySuperAdminOrAdminSession, parseRecordId } from '@/lib/masterDataApiHelper';
 
 export async function GET(request: NextRequest) {
   try {
@@ -223,6 +223,95 @@ export async function GET(request: NextRequest) {
       { success: false, message: 'Gagal mengambil data master status lokasi', error: error.message },
       { status: 500 }
     );
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const auth = verifySuperAdminOrAdminSession(request);
+  if (!auth.authorized) return auth.response!;
+
+  try {
+    const body = await request.json();
+    const id = parseRecordId(request, body);
+    if (!id) {
+      return NextResponse.json({ success: false, message: 'ID data tidak valid' }, { status: 400 });
+    }
+
+    const toNullableText = (val: unknown): string | null => {
+      if (val === null || val === undefined) return null;
+      const trimmed = String(val).trim();
+      return trimmed === '' ? null : trimmed;
+    };
+
+    const toNullableFloat = (val: unknown): number | null => {
+      if (val === null || val === undefined || String(val).trim() === '') return null;
+      const num = Number(String(val).trim().replace(',', '.'));
+      return Number.isFinite(num) ? num : null;
+    };
+
+    const toNullableInt = (val: unknown): number | null => {
+      if (val === null || val === undefined || String(val).trim() === '') return null;
+      const num = Number(String(val).trim());
+      return Number.isFinite(num) ? Math.round(num) : null;
+    };
+
+    const toNullableUtcDate = (val: unknown): Date | null => {
+      if (val === null || val === undefined) return null;
+      const str = String(val).trim();
+      if (!str) return null;
+      const ymd = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (ymd) {
+        const dt = new Date(Date.UTC(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3])));
+        return isNaN(dt.getTime()) ? null : dt;
+      }
+      const dmy = str.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+      if (dmy) {
+        const dt = new Date(Date.UTC(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])));
+        return isNaN(dt.getTime()) ? null : dt;
+      }
+      const fallback = new Date(str);
+      return isNaN(fallback.getTime()) ? null : fallback;
+    };
+
+    // Kolom lokasi dikunci agar relasi ke tabel Order/Drop/Sulam tidak berubah
+    const updated = await prisma.masterStatusLokasi.update({
+      where: { id },
+      data: {
+        strucPlant: toNullableText(body.strucPlant),
+        statusLengkap: toNullableText(body.statusLengkap),
+        status: toNullableText(body.status),
+        luasBruto: toNullableFloat(body.luasBruto),
+        luasAktif: toNullableFloat(body.luasAktif),
+        luasNetto: toNullableFloat(body.luasNetto),
+        bibit: toNullableText(body.bibit),
+        kelas: toNullableText(body.kelas),
+        jenis: toNullableText(body.jenis),
+        tglRawat: toNullableUtcDate(body.tglRawat),
+        hari: toNullableInt(body.hari),
+        bulan: toNullableInt(body.bulan),
+        umurRawat: toNullableInt(body.umurRawat),
+        umurBulan: toNullableInt(body.umurBulan),
+        forcingStd: toNullableUtcDate(body.forcingStd),
+        forcingProd2026: toNullableUtcDate(body.forcingProd2026),
+        forcing2027: toNullableUtcDate(body.forcing2027),
+        ketForcing2027: toNullableText(body.ketForcing2027),
+        fixForcing: toNullableUtcDate(body.fixForcing),
+        forcingGabungan: toNullableUtcDate(body.forcingGabungan),
+        umurFStd: toNullableInt(body.umurFStd),
+        umurFProd: toNullableInt(body.umurFProd),
+      },
+    });
+
+    await syncLokasiOrderDatabase().catch(() => {});
+
+    return NextResponse.json({
+      success: true,
+      message: `Data master status lokasi ${updated.lokasi} berhasil diperbarui`,
+      data: updated,
+    });
+  } catch (error: any) {
+    console.error('Error updating master status lokasi:', error);
+    return NextResponse.json({ success: false, message: error.message || 'Gagal memperbarui data' }, { status: 500 });
   }
 }
 

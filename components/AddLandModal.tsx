@@ -504,9 +504,6 @@ export default function AddLandModal({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800/80 bg-gradient-to-r from-emerald-50 via-teal-50/40 to-transparent dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900 rounded-t-2xl">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-lg">
-              L
-            </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 Tambah Data Lahan

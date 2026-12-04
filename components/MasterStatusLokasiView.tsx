@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '@/components/AuthProvider';
 import {
   Search,
@@ -16,8 +17,121 @@ import {
   AlertCircle,
   X,
   Trash2,
+  Pencil,
+  Calendar,
 } from 'lucide-react';
 import DeleteConfirmationModal from '@/components/DeleteConfirmationModal';
+
+const INDONESIAN_MONTHS = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+
+type DateFieldKey =
+  | 'tglRawat'
+  | 'forcingStd'
+  | 'forcingProd2026'
+  | 'forcing2027'
+  | 'fixForcing'
+  | 'forcingGabungan';
+
+type NonDateFieldKey =
+  | 'strucPlant'
+  | 'statusLengkap'
+  | 'status'
+  | 'ketForcing2027'
+  | 'luasBruto'
+  | 'luasAktif'
+  | 'luasNetto'
+  | 'bibit'
+  | 'kelas'
+  | 'jenis'
+  | 'hari'
+  | 'bulan'
+  | 'umurRawat'
+  | 'umurBulan'
+  | 'umurFStd'
+  | 'umurFProd';
+
+interface MasterStatusEditForm {
+  lokasi: string;
+  strucPlant: string;
+  statusLengkap: string;
+  status: string;
+  ketForcing2027: string;
+  luasBruto: string;
+  luasAktif: string;
+  luasNetto: string;
+  bibit: string;
+  kelas: string;
+  jenis: string;
+  hari: string;
+  bulan: string;
+  umurRawat: string;
+  umurBulan: string;
+  umurFStd: string;
+  umurFProd: string;
+  tglRawat: string;
+  forcingStd: string;
+  forcingProd2026: string;
+  forcing2027: string;
+  fixForcing: string;
+  forcingGabungan: string;
+}
+
+const NON_DATE_EDIT_FIELDS: Array<{ key: NonDateFieldKey; label: string; numeric?: boolean }> = [
+  { key: 'strucPlant', label: 'Struc Plant' },
+  { key: 'statusLengkap', label: 'Status Lengkap' },
+  { key: 'status', label: 'Status' },
+  { key: 'ketForcing2027', label: 'Ket 2027' },
+  { key: 'luasBruto', label: 'Luas Bruto', numeric: true },
+  { key: 'luasAktif', label: 'Luas Aktif', numeric: true },
+  { key: 'luasNetto', label: 'Luas Netto', numeric: true },
+  { key: 'bibit', label: 'Bibit' },
+  { key: 'kelas', label: 'Kelas' },
+  { key: 'jenis', label: 'Jenis' },
+  { key: 'hari', label: 'Hari', numeric: true },
+  { key: 'bulan', label: 'Bulan', numeric: true },
+  { key: 'umurRawat', label: 'Umur Rawat', numeric: true },
+  { key: 'umurBulan', label: 'Umur Bulan', numeric: true },
+  { key: 'umurFStd', label: 'Umur F Std', numeric: true },
+  { key: 'umurFProd', label: 'Umur F Prod', numeric: true },
+];
+
+const DATE_EDIT_FIELDS: Array<{ key: DateFieldKey; label: string }> = [
+  { key: 'tglRawat', label: 'Tgl Rawat' },
+  { key: 'forcingStd', label: 'Forcing STD' },
+  { key: 'forcingProd2026', label: 'Forcing Prod 26' },
+  { key: 'forcing2027', label: 'Forcing 2027' },
+  { key: 'fixForcing', label: 'Fix Forcing' },
+  { key: 'forcingGabungan', label: 'Forcing Gabungan' },
+];
+
+const EMPTY_EDIT_FORM: MasterStatusEditForm = {
+  lokasi: '',
+  strucPlant: '',
+  statusLengkap: '',
+  status: '',
+  ketForcing2027: '',
+  luasBruto: '',
+  luasAktif: '',
+  luasNetto: '',
+  bibit: '',
+  kelas: '',
+  jenis: '',
+  hari: '',
+  bulan: '',
+  umurRawat: '',
+  umurBulan: '',
+  umurFStd: '',
+  umurFProd: '',
+  tglRawat: '',
+  forcingStd: '',
+  forcingProd2026: '',
+  forcing2027: '',
+  fixForcing: '',
+  forcingGabungan: '',
+};
 
 const ALL_STATUS_LIST = [
   'FC', 'BK', 'ST', 'SM', 'SC', 'BB', 'CL', 'BM', 'NY', 'Y1', 'Y2', 'Y3'
@@ -38,9 +152,10 @@ export default function MasterStatusLokasiView({
   hideUploadAndTemplate = false,
   portal,
 }: MasterStatusLokasiViewProps = {}) {
-  const { canEditMenuAccess } = useAuth();
+  const { canEditMenuAccess, isSuperAdmin, isAdminFE } = useAuth();
   const canUploadMasterData = canEditMenuAccess(portal === 'sulam' ? 'sulam' : 'gorong_gorong', 'master_data');
   const isAdmin = canUploadMasterData;
+  const canEditRowMasterLokasi = isSuperAdmin || isAdminFE;
   const [dataList, setDataList] = useState<any[]>(cachedMasterLokasiList);
   const [totalCount, setTotalCount] = useState<number>(cachedTotalCount);
   const [page, setPage] = useState<number>(1);
@@ -55,6 +170,95 @@ export default function MasterStatusLokasiView({
   // Delete State
   const [itemToDelete, setItemToDelete] = useState<{ id: number; label: string } | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
+
+  // Edit Modal State
+  const [editingItem, setEditingItem] = useState<any | null>(null);
+  const [editForm, setEditForm] = useState<MasterStatusEditForm>(EMPTY_EDIT_FORM);
+  const [isSavingEdit, setIsSavingEdit] = useState<boolean>(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [activeDateField, setActiveDateField] = useState<DateFieldKey | null>(null);
+  const [calYear, setCalYear] = useState<number>(() => new Date().getFullYear());
+  const [calMonth, setCalMonth] = useState<number>(() => new Date().getMonth());
+
+  const toInputDateStr = (val: string | null | undefined): string => {
+    if (!val || val === '-') return '';
+    const d = new Date(val);
+    if (isNaN(d.getTime())) return '';
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  const formatDateBoxDisplay = (dateStr: string): string => {
+    if (!dateStr) return '';
+    const parts = dateStr.split('-');
+    if (parts.length === 3) {
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+    return dateStr;
+  };
+
+  const openEditModal = (item: any) => {
+    const strVal = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+    setEditingItem(item);
+    setEditError(null);
+    setActiveDateField(null);
+    setEditForm({
+      lokasi: strVal(item.lokasi),
+      strucPlant: strVal(item.strucPlant),
+      statusLengkap: strVal(item.statusLengkap),
+      status: strVal(item.status),
+      ketForcing2027: strVal(item.ketForcing2027),
+      luasBruto: strVal(item.luasBruto),
+      luasAktif: strVal(item.luasAktif),
+      luasNetto: strVal(item.luasNetto),
+      bibit: strVal(item.bibit),
+      kelas: strVal(item.kelas),
+      jenis: strVal(item.jenis),
+      hari: strVal(item.hari),
+      bulan: strVal(item.bulan),
+      umurRawat: strVal(item.umurRawat),
+      umurBulan: strVal(item.umurBulan),
+      umurFStd: strVal(item.umurFStd),
+      umurFProd: strVal(item.umurFProd),
+      tglRawat: toInputDateStr(item.tglRawat),
+      forcingStd: toInputDateStr(item.forcingStd),
+      forcingProd2026: toInputDateStr(item.forcingProd2026),
+      forcing2027: toInputDateStr(item.forcing2027),
+      fixForcing: toInputDateStr(item.fixForcing),
+      forcingGabungan: toInputDateStr(item.forcingGabungan),
+    });
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingItem) return;
+    try {
+      setIsSavingEdit(true);
+      setEditError(null);
+      const { lokasi: _lockedLokasi, ...editablePayload } = editForm;
+      const res = await fetch('/api/gorong-gorong/master-lokasi', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: editingItem.id, ...editablePayload }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setEditingItem(null);
+        setActiveDateField(null);
+        await loadData(page, false);
+        window.dispatchEvent(new Event('gorong_gorong_updated'));
+        window.dispatchEvent(new CustomEvent('master_data_updated', { detail: { type: 'lokasi' } }));
+      } else {
+        setEditError(json.message || 'Gagal memperbarui data master status lokasi');
+      }
+    } catch (err: any) {
+      setEditError(err.message || 'Terjadi kesalahan sistem');
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
 
   const handleConfirmDelete = async () => {
     if (!itemToDelete) return;
@@ -100,6 +304,9 @@ export default function MasterStatusLokasiView({
       }
       if (!target.closest('.status-dropdown-container')) {
         setIsStatusDropdownOpen(false);
+      }
+      if (!target.closest('.master-lokasi-datepicker-container')) {
+        setActiveDateField(null);
       }
     };
     document.addEventListener('click', handleClickOutside);
@@ -553,7 +760,17 @@ export default function MasterStatusLokasiView({
                     <td className={`px-2 py-2 font-mono ${isAdmin ? 'border-r border-slate-200/70 dark:border-slate-800/70' : ''}`}>{item.umurFProd ?? '-'}</td>
                     {isAdmin && (
                       <td className="px-3 py-2 text-center">
-                        <div className="flex items-center justify-center">
+                        <div className="flex items-center justify-center gap-1">
+                          {canEditRowMasterLokasi && (
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(item)}
+                              title={`Edit master status lokasi ${item.lokasi}`}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-500/10 cursor-pointer transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => setItemToDelete({ id: item.id, label: item.lokasi || `#${item.id}` })}
@@ -788,6 +1005,264 @@ export default function MasterStatusLokasiView({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Edit Modal Master Status Lokasi (Portal ke document.body agar terpusat di tengah & di atas navbar) */}
+      {editingItem && typeof document !== 'undefined' && createPortal(
+        <div
+          onClick={() => setActiveDateField(null)}
+          className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-4xl w-full flex flex-col"
+          >
+            {/* Header Modal (Tengah) */}
+            <div className="relative flex items-center justify-center px-4 py-2.5 sm:py-3 rounded-t-2xl border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30">
+              <div className="flex items-center gap-2 text-center">
+                <div className="w-7 h-7 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <Pencil className="w-3.5 h-3.5" />
+                </div>
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">
+                  Edit Master Status Lokasi
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingItem(null);
+                  setActiveDateField(null);
+                  setEditError(null);
+                }}
+                className="absolute right-3 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="flex flex-col">
+              <div className="px-4 sm:px-5 py-3 space-y-2">
+                {editError && (
+                  <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 text-center">
+                    {editError}
+                  </div>
+                )}
+
+                {/* Kolom Lokasi (Dikunci, Posisi Tengah) */}
+                <div className="flex justify-center">
+                  <div className="w-full max-w-[200px]">
+                    <label className="block text-center text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-0.5">
+                      Lokasi
+                    </label>
+                    <input
+                      type="text"
+                      value={editForm.lokasi}
+                      readOnly
+                      disabled
+                      className="w-full h-8 px-3 rounded-xl bg-slate-100 dark:bg-slate-800/60 border-2 border-slate-200 dark:border-slate-700 text-xs font-bold text-center text-[#00873D] cursor-not-allowed select-none"
+                    />
+                  </div>
+                </div>
+
+                {/* 16 Kolom Teks & Angka (4 Baris x 4 Kolom Simetris) */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+                  {NON_DATE_EDIT_FIELDS.map(({ key, label, numeric }) => (
+                    <div key={key}>
+                      <label className="block text-center text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-0.5">
+                        {label}
+                      </label>
+                      <input
+                        type="text"
+                        inputMode={numeric ? 'decimal' : 'text'}
+                        value={editForm[key]}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, [key]: e.target.value }))}
+                        className="w-full h-8 px-3 rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-600 text-xs font-semibold text-center text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00873D] transition-colors shadow-2xs"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* 6 Kolom Tanggal (2 Baris x 3 Kolom Simetris, Datepicker Drop ke Bawah ala Form Input Gorong-Gorong) */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5">
+                  {DATE_EDIT_FIELDS.map(({ key, label }) => {
+                    const currentVal = editForm[key];
+                    const isOpen = activeDateField === key;
+                    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+                    const firstDayIndex = new Date(calYear, calMonth, 1).getDay();
+                    const blanks = Array.from({ length: firstDayIndex });
+                    const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+
+                    return (
+                      <div key={key} className="relative master-lokasi-datepicker-container">
+                        <label className="block text-center text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-0.5">
+                          {label}
+                        </label>
+                        <div
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (isOpen) {
+                              setActiveDateField(null);
+                              return;
+                            }
+                            if (currentVal && /^\d{4}-\d{2}-\d{2}$/.test(currentVal)) {
+                              const [y, m] = currentVal.split('-').map(Number);
+                              setCalYear(y);
+                              setCalMonth(m - 1);
+                            } else {
+                              const now = new Date();
+                              setCalYear(now.getFullYear());
+                              setCalMonth(now.getMonth());
+                            }
+                            setActiveDateField(key);
+                          }}
+                          className="relative w-full h-8 px-8 rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-600 text-xs font-semibold text-slate-900 dark:text-slate-100 flex items-center justify-center cursor-pointer shadow-2xs hover:border-[#00873D] transition-colors"
+                        >
+                          <span className="text-center font-mono">{formatDateBoxDisplay(currentVal)}</span>
+                          <Calendar className="w-3.5 h-3.5 text-slate-400 absolute right-3 pointer-events-none" />
+                        </div>
+
+                        {isOpen && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute left-1/2 -translate-x-1/2 top-full mt-1 z-[110] w-60 p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl animate-in fade-in zoom-in-95 duration-150"
+                          >
+                            {/* Navigasi Bulan & Tahun */}
+                            <div className="flex items-center justify-between mb-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (calMonth === 0) {
+                                    setCalMonth(11);
+                                    setCalYear((y) => y - 1);
+                                  } else {
+                                    setCalMonth((m) => m - 1);
+                                  }
+                                }}
+                                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              >
+                                <ChevronLeft className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                              </button>
+                              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                {INDONESIAN_MONTHS[calMonth]} {calYear}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (calMonth === 11) {
+                                    setCalMonth(0);
+                                    setCalYear((y) => y + 1);
+                                  } else {
+                                    setCalMonth((m) => m + 1);
+                                  }
+                                }}
+                                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              >
+                                <ChevronRight className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                              </button>
+                            </div>
+
+                            {/* Grid Hari */}
+                            <div className="space-y-1">
+                              <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-bold text-slate-400">
+                                {['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((n) => (
+                                  <div key={n} className="py-0.5">{n}</div>
+                                ))}
+                              </div>
+                              <div className="grid grid-cols-7 gap-0.5">
+                                {blanks.map((_, i) => (
+                                  <div key={`blank-${i}`} className="py-1" />
+                                ))}
+                                {days.map((d) => {
+                                  const target = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                                  const selected = currentVal === target;
+                                  return (
+                                    <button
+                                      key={d}
+                                      type="button"
+                                      onClick={() => {
+                                        setEditForm((prev) => ({ ...prev, [key]: target }));
+                                        setActiveDateField(null);
+                                      }}
+                                      className={`py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                                        selected
+                                          ? 'bg-[#00873D] text-white shadow-xs'
+                                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                      }`}
+                                    >
+                                      {d}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {/* Tombol Pintas Kosongkan & Hari Ini */}
+                            <div className="mt-1.5 pt-1.5 border-t border-slate-100 dark:border-slate-800 flex justify-between">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditForm((prev) => ({ ...prev, [key]: '' }));
+                                  setActiveDateField(null);
+                                }}
+                                className="text-[11px] font-bold text-red-500 hover:text-red-600 hover:underline cursor-pointer"
+                              >
+                                Kosongkan
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const now = new Date();
+                                  const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                                  setCalYear(now.getFullYear());
+                                  setCalMonth(now.getMonth());
+                                  setEditForm((prev) => ({ ...prev, [key]: localToday }));
+                                  setActiveDateField(null);
+                                }}
+                                className="text-[11px] font-bold text-[#00873D] hover:underline cursor-pointer"
+                              >
+                                Hari Ini
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Footer Modal (Tengah) */}
+              <div className="flex items-center justify-center gap-3 px-4 py-2.5 sm:py-3 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingItem(null);
+                    setActiveDateField(null);
+                    setEditError(null);
+                  }}
+                  className="min-w-[110px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingEdit}
+                  className="min-w-[120px] flex items-center justify-center gap-1.5 px-5 py-2 rounded-xl bg-[#00873D] hover:bg-[#007033] text-white text-xs font-bold cursor-pointer transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isSavingEdit ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <span>Simpan</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
       )}
 
       {/* Delete Confirmation Modal */}

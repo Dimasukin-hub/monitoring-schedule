@@ -71,7 +71,7 @@ export default function PortalLandingView({ onSelectPortal }: PortalLandingViewP
         {/* Top Bar Landing Page */}
         <header className="px-3 sm:px-6 py-2.5 sm:py-4 flex items-center justify-between border-b border-white/20 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md sticky top-0 z-40 shadow-xs w-full max-w-full">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl overflow-hidden bg-white border border-slate-200 dark:border-slate-700 flex items-center justify-center p-1 sm:p-1.5 shadow-xs shrink-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center shrink-0 overflow-hidden">
               <img
                 src="/assets/logo.png"
                 alt="Great Giant Foods"

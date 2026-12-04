@@ -162,25 +162,22 @@ export default function UploadLandExcelModal({
               <FileSpreadsheet className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <span>Upload &amp; Replace Data Lahan</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-300">
-                  Template Resmi
-                </span>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                Upload &amp; Replace Data Lahan
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Pembaruan data lahan melalui template Excel resmi (Replace All)
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <a
               href="/api/lands/template"
               download="Template_Data_Lahan_PG1.xlsx"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-teal-500/40 hover:border-teal-500 bg-white dark:bg-slate-800 hover:bg-teal-50/80 dark:hover:bg-slate-700/80 text-teal-700 dark:text-teal-300 text-xs font-bold transition-all shadow-2xs hover:shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-teal-500/40 hover:border-teal-500 bg-white dark:bg-slate-800 hover:bg-teal-50/80 dark:hover:bg-slate-700/80 text-teal-700 dark:text-teal-300 text-xs font-bold whitespace-nowrap shrink-0 transition-all shadow-2xs hover:shadow-xs cursor-pointer"
               title="Unduh Template Excel Data Lahan Resmi"
             >
-              <Download className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+              <Download className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
               <span>Download Template</span>
             </a>
             {!isLoading && (
@@ -243,9 +240,9 @@ export default function UploadLandExcelModal({
               {/* Alert / Warning Info */}
               <div className="p-3.5 rounded-xl bg-teal-50/90 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-900/50 flex items-start gap-2.5 text-xs text-teal-900 dark:text-teal-200">
                 <Info className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" />
-                <div className="space-y-1">
+                <div className="space-y-1 flex-1">
                   <span className="font-bold">Mekanisme Replace All (Otomatis Dihitung):</span>
-                  <p className="leading-relaxed opacity-95">
+                  <p className="leading-relaxed opacity-95 text-justify">
                     Seluruh baris data lahan di database akan diganti dengan data terbaru dari template Excel. Rumus jadwal rencana berantai, status aktivitas, stok tahapan, dan grafik dashboard akan otomatis dihitung ulang secara akurat oleh sistem backend.
                   </p>
                 </div>
@@ -329,10 +326,25 @@ export default function UploadLandExcelModal({
                 <span className="font-bold text-slate-700 dark:text-slate-300 block">
                   Ketentuan Format File Template Data Lahan:
                 </span>
-                <ul className="list-disc list-inside space-y-1 leading-relaxed">
-                  <li>Gunakan template resmi Data Lahan (1 sheet tunggal, isian nilai murni tanpa rumus).</li>
-                  <li>Format tanggal yang didukung: <span className="font-semibold text-slate-700 dark:text-slate-200">DD/MM/YYYY</span> (contoh: <code className="px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-[10px] font-mono">15/01/2026</code>).</li>
-                  <li>Sistem backend otomatis menghitung jadwal rencana berantai, aktivitas terakhir, progress tanam, serta stok tahapan (BK, BJK, SN, Tanam).</li>
+                <ul className="space-y-1 leading-relaxed">
+                  <li className="flex items-start gap-2">
+                    <span className="shrink-0 leading-relaxed">•</span>
+                    <span className="flex-1 text-justify">
+                      Gunakan template resmi Data Lahan (1 sheet tunggal, isian nilai murni tanpa rumus).
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="shrink-0 leading-relaxed">•</span>
+                    <span className="flex-1 text-justify">
+                      Format tanggal yang didukung: <span className="font-semibold text-slate-700 dark:text-slate-200">DD/MM/YYYY</span> (contoh: <code className="px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-[10px] font-mono">15/01/2026</code>).
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="shrink-0 leading-relaxed">•</span>
+                    <span className="flex-1 text-justify">
+                      Sistem backend otomatis menghitung jadwal rencana berantai, aktivitas terakhir, progress tanam, serta stok tahapan (BK, BJK, SN, Tanam).
+                    </span>
+                  </li>
                 </ul>
               </div>
 
