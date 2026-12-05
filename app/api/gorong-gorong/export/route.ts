@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import ExcelJS from 'exceljs';
 import { loadSnapshotFromFile, isExcludedGorongGorongLocation, isLocationWithoutWilayah } from '@/lib/lokasiOrderSnapshot';
-import { computeGorongPrioritas } from '@/lib/gorongGorongPriority';
+import { compareGorongDefaultQueue, computeGorongPrioritasWithSettings } from '@/lib/gorongGorongPriority';
+import { loadGorongPrioritySettings } from '@/lib/gorongPriorityConfigServer';
 
 function formatToDDMMYYYY(dt: Date | string | null | undefined): string {
   if (!dt || dt === '-') return '-';
@@ -106,7 +107,8 @@ export async function GET(request: NextRequest) {
     const searchQuery = searchParams.get('search')?.trim().toUpperCase();
 
     // 1. Ambil data master pendukung dan database tabel lokasi order & belum order
-    const [statusLokasiList, waterloggingList, allLands, allTrx, allSap, dbLokasiOrder, dbLokasiBelumOrder, dbMasterOrder, dbMasterDrop, dbMasterPindah] = await Promise.all([
+    const [prioritySettings, statusLokasiList, waterloggingList, allLands, allTrx, allSap, dbLokasiOrder, dbLokasiBelumOrder, dbMasterOrder, dbMasterDrop, dbMasterPindah] = await Promise.all([
+      loadGorongPrioritySettings(),
       prisma.masterStatusLokasi.findMany({}),
       prisma.masterWaterlogging.findMany({}),
       prisma.land.findMany({
@@ -520,13 +522,16 @@ export async function GET(request: NextRequest) {
           ? Math.round(d40Order / luas)
           : null;
 
-        const prioritas = computeGorongPrioritas({
-          statusAll,
-          statusTanaman,
-          aktBk,
-          totalOrder: totalOrderSemua,
-          totalDrop: totalDropSemua,
-        });
+        const prioritas = computeGorongPrioritasWithSettings(
+          {
+            statusAll,
+            statusTanaman,
+            aktBk,
+            totalOrder: totalOrderSemua,
+            totalDrop: totalDropSemua,
+          },
+          prioritySettings
+        );
 
         listLokasiOrder.push({
           lokasi: lok,
@@ -549,43 +554,8 @@ export async function GET(request: NextRequest) {
         });
       }
 
-      // Helper ekstrak angka Akt. BK
-      const getAktBkNum = (str: string | null | undefined): number => {
-        if (!str) return -1;
-        const m = String(str).match(/^(\d+)/);
-        return m ? parseInt(m[1], 10) : -1;
-      };
-
-      // Locked Multi-tier Sort (Utamakan status Open di atas, status Close di bawah)
-      listLokasiOrder.sort((a, b) => {
-        const isCloseA = (a.statusAll || '').trim().toLowerCase() === 'close';
-        const isCloseB = (b.statusAll || '').trim().toLowerCase() === 'close';
-        if (isCloseA !== isCloseB) return isCloseA ? 1 : -1;
-
-        const prioOrder: Record<string, number> = { '1': 1, '2': 2, '3': 3, '4': 4, '-': 5, '': 6 };
-        const pA = prioOrder[a.prioritas] ?? 99;
-        const pB = prioOrder[b.prioritas] ?? 99;
-        if (pA !== pB) return pA - pB;
-
-        const numAktA = getAktBkNum(a.aktBk);
-        const numAktB = getAktBkNum(b.aktBk);
-        if (numAktA !== numAktB) return numAktB - numAktA;
-
-        const uA = Number(a.umurBulan ?? 0);
-        const uB = Number(b.umurBulan ?? 0);
-        if (uA !== uB) return uB - uA;
-
-        const stCmp = (a.status || '').localeCompare(b.status || '');
-        if (stCmp !== 0) return stCmp;
-
-        const dsmBkCmp = (b.dsmBk || '').localeCompare(a.dsmBk || '');
-        if (dsmBkCmp !== 0) return dsmBkCmp;
-
-        const dsmStCmp = (b.dsmSt || '').localeCompare(a.dsmSt || '');
-        if (dsmStCmp !== 0) return dsmStCmp;
-
-        return a.lokasi.localeCompare(b.lokasi);
-      });
+      // Locked Multi-tier Sort (mengikuti konfigurasi prioritas & sort UI)
+      listLokasiOrder.sort((a, b) => compareGorongDefaultQueue(a, b, prioritySettings));
 
       // Beri fixedRank permanen (Open dapat nomor antrian urut 1, 2, 3..., Close dapat '-')
       let currentOpenRank = 1;

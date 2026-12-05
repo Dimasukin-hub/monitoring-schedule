@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { loadSnapshotFromFile, saveSnapshotToFile, isExcludedGorongGorongLocation, isLocationWithoutWilayah, ensureMasterSapLoaded } from '@/lib/lokasiOrderSnapshot';
 import { canEditMenu, sanitizeAllowedMenus } from '@/lib/menuAccess';
-import { computeGorongPrioritas } from '@/lib/gorongGorongPriority';
+import { compareGorongDefaultQueue, computeGorongPrioritasWithSettings } from '@/lib/gorongGorongPriority';
+import { loadGorongPrioritySettings } from '@/lib/gorongPriorityConfigServer';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -108,7 +109,8 @@ export async function GET(request: NextRequest) {
     const searchQuery = searchParams.get('search')?.trim().toUpperCase();
 
     // 1. Ambil seluruh data master pendukung dan database tabel lokasi order & belum order
-    const [statusLokasiList, waterloggingList, allLands, allTrx, allSap, dbLokasiOrder, dbLokasiBelumOrder, masterOrders, masterDrops, masterPindahs] = await Promise.all([
+    const [prioritySettings, statusLokasiList, waterloggingList, allLands, allTrx, allSap, dbLokasiOrder, dbLokasiBelumOrder, masterOrders, masterDrops, masterPindahs] = await Promise.all([
+      loadGorongPrioritySettings(),
       prisma.masterStatusLokasi.findMany({}),
       prisma.masterWaterlogging.findMany({}),
       prisma.land.findMany({
@@ -555,16 +557,19 @@ export async function GET(request: NextRequest) {
         ? Math.round(d40Order / luas)
         : null;
 
-      // Evaluasi Prioritas & Transisi Otomatis (tanpa Prioritas 5)
+      // Evaluasi Prioritas & Transisi Otomatis (mengikuti pengaturan UI bila disesuaikan)
       const totalDropNow = totalDropSemua;
       const totalOrderNow = totalOrderSemua;
-      const prioritas = computeGorongPrioritas({
-        statusAll,
-        statusTanaman,
-        aktBk,
-        totalOrder: totalOrderNow,
-        totalDrop: totalDropNow,
-      });
+      const prioritas = computeGorongPrioritasWithSettings(
+        {
+          statusAll,
+          statusTanaman,
+          aktBk,
+          totalOrder: totalOrderNow,
+          totalDrop: totalDropNow,
+        },
+        prioritySettings
+      );
 
       listLokasiOrder.push({
         lokasi: lok,
@@ -590,58 +595,8 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Helper ekstrak angka terdepan dari string Akt. BK (misal "24. Selesai Tanam" -> 24)
-    const getAktBkNum = (str: string | null | undefined): number => {
-      if (!str) return -1;
-      const m = String(str).match(/^(\d+)/);
-      return m ? parseInt(m[1], 10) : -1;
-    };
-
-    // Locked Multi-tier Sort pada List Lokasi Order:
-    // 0. Status Open di atas, Status Close di urutan paling bawah
-    // 1. Prioritas urutan dari 1 (1, 2, 3, 4, -, '')
-    // 2. Akt. BK dari urutan angka paling besar (descending)
-    // 3. Umur Bulan urutan angka paling besar (descending)
-    // 4. Status Tanaman urutan A-Z (ascending)
-    // 5. DSM BK urutan Z-A (descending)
-    // 6. DSM ST urutan Z-A (descending)
-    // 7. Tie-breaker Lokasi (ascending)
-    listLokasiOrder.sort((a, b) => {
-      // 0. Utamakan Open di atas antrian, Close di bawah
-      const isCloseA = (a.statusAll || '').trim().toLowerCase() === 'close';
-      const isCloseB = (b.statusAll || '').trim().toLowerCase() === 'close';
-      if (isCloseA !== isCloseB) return isCloseA ? 1 : -1;
-
-      const prioOrder: Record<string, number> = { '1': 1, '2': 2, '3': 3, '4': 4, '-': 5, '': 6 };
-      const pA = prioOrder[a.prioritas] ?? 99;
-      const pB = prioOrder[b.prioritas] ?? 99;
-      if (pA !== pB) return pA - pB;
-
-      // 2. Akt. BK (urutan angka paling besar)
-      const numAktA = getAktBkNum(a.aktBk);
-      const numAktB = getAktBkNum(b.aktBk);
-      if (numAktA !== numAktB) return numAktB - numAktA;
-
-      // 3. Umur Bulan (urutan angka paling besar)
-      const uA = Number(a.umurBulan ?? 0);
-      const uB = Number(b.umurBulan ?? 0);
-      if (uA !== uB) return uB - uA;
-
-      // 4. Status Tanaman (A-Z)
-      const stCmp = (a.status || '').localeCompare(b.status || '');
-      if (stCmp !== 0) return stCmp;
-
-      // 5. DSM BK (Z-A / Descending)
-      const dsmBkCmp = (b.dsmBk || '').localeCompare(a.dsmBk || '');
-      if (dsmBkCmp !== 0) return dsmBkCmp;
-
-      // 6. DSM ST (Z-A / Descending)
-      const dsmStCmp = (b.dsmSt || '').localeCompare(a.dsmSt || '');
-      if (dsmStCmp !== 0) return dsmStCmp;
-
-      // 7. Lokasi (Ascending)
-      return a.lokasi.localeCompare(b.lokasi);
-    });
+    // Locked Multi-tier Sort pada List Lokasi Order (mengikuti pengaturan UI bila disesuaikan):
+    listLokasiOrder.sort((a, b) => compareGorongDefaultQueue(a, b, prioritySettings));
 
     // Beri fixedRank permanen berdasarkan urutan master list lengkap yang sudah disortir
     // Lokasi Open dapat nomor antrian (1, 2, 3, ...), sedangkan lokasi Close nomornya '-' agar tidak masuk antrian
@@ -770,6 +725,7 @@ export async function GET(request: NextRequest) {
         totalLokasiBelumOrder: filteredBelum.length,
         listLokasiOrder: filteredOrder,
         listLokasiBelumOrder: filteredBelum,
+        priorityConfig: prioritySettings,
       },
     });
   } catch (error: any) {

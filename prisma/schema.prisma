@@ -810,3 +810,13 @@ model StsSap {
 
 
 
+
+model GorongPriorityConfig {
+  id        Int      @id @default(autoincrement())
+  configKey String   @unique @default("default")
+  rulesJson String   @db.Text
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+

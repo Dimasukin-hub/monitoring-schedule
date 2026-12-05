@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { revertTransactionImpact } from '@/app/api/gorong-gorong/order/route';
-import { computeGorongPrioritas } from '@/lib/gorongGorongPriority';
+import { computeGorongPrioritasWithSettings } from '@/lib/gorongGorongPriority';
+import { loadGorongPrioritySettings } from '@/lib/gorongPriorityConfigServer';
 
 /**
  * Memastikan semua data transaksi dari tabel induk TransaksiGorongGorong
@@ -370,6 +371,7 @@ export async function syncLokasiOrderDatabase() {
     await reconcileAllGorongGorongMasterData();
 
     const [
+      prioritySettings,
       statusLokasiList,
       waterloggingList,
       allLands,
@@ -381,6 +383,7 @@ export async function syncLokasiOrderDatabase() {
       masterPasangManuals,
       existingLokasiOrders,
     ] = await Promise.all([
+      loadGorongPrioritySettings(),
       prisma.masterStatusLokasi.findMany({}),
       prisma.masterWaterlogging.findMany({}),
       prisma.land.findMany({
@@ -713,13 +716,16 @@ export async function syncLokasiOrderDatabase() {
       const totalDropNow = dropD40 + dropD60 + dropD80 + dropD100;
       const totalOrderNow = orderD40 + orderD60 + orderD80 + orderD100;
       const landAktStr = landAktMap.get(lok) || '-';
-      const prioritas = computeGorongPrioritas({
-        statusAll,
-        statusTanaman: m?.status || '-',
-        aktBk: landAktStr,
-        totalOrder: totalOrderNow,
-        totalDrop: totalDropNow,
-      });
+      const prioritas = computeGorongPrioritasWithSettings(
+        {
+          statusAll,
+          statusTanaman: m?.status || '-',
+          aktBk: landAktStr,
+          totalOrder: totalOrderNow,
+          totalDrop: totalDropNow,
+        },
+        prioritySettings
+      );
 
       // Cek apakah petak ini sudah di-Close secara administratif (tidak boleh di-override oleh auto-sync)
       const isAdminClosed =
