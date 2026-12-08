@@ -446,16 +446,16 @@ export default function AddLandModal({
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const activeWilayahSlot = slots.find((s) => s.id === activeWilayahSlotId) || null;
   const activeBulanTanamSlot = slots.find((s) => s.id === activeBulanTanamSlotId) || null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-150">
+  const modalContent = (
+    <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 sm:p-6 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto">
       <div
         ref={modalRef}
-        className="relative w-full max-w-xl max-h-[90vh] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl animate-in zoom-in-95 duration-150 overflow-hidden"
+        className="relative my-auto w-full max-w-xl max-h-[calc(100vh-2rem)] sm:max-h-[85vh] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl animate-in zoom-in-95 duration-150 overflow-hidden"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800/80 bg-gradient-to-r from-emerald-50 via-teal-50/40 to-transparent dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900 shrink-0">
@@ -1001,4 +1001,6 @@ export default function AddLandModal({
         )}
     </div>
   );
+
+  return createPortal(modalContent, document.body);
 }
