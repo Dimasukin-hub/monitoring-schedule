@@ -410,7 +410,29 @@ export async function GET(request: NextRequest) {
           if (!isNaN(d.getTime())) minOrderDate = d;
         }
         const tanggalOrderStr = minOrderDate ? formatToDDMMYYYY(minOrderDate) : formatToDDMMYYYY(snap?.tanggalOrder);
-        const rowYear = minOrderDate ? minOrderDate.getFullYear().toString() : '2026';
+        let rowDateForYear: Date | null = minOrderDate;
+        if (!rowDateForYear && drpMaster.tglDrop40) rowDateForYear = drpMaster.tglDrop40;
+        if (!rowDateForYear && trxData.drops.length > 0 && trxData.drops[0]?.tanggal) {
+          const d = new Date(trxData.drops[0].tanggal);
+          if (!isNaN(d.getTime())) rowDateForYear = d;
+        }
+        if (!rowDateForYear && trxData.manuals.length > 0 && trxData.manuals[0]?.tanggal) {
+          const d = new Date(trxData.manuals[0].tanggal);
+          if (!isNaN(d.getTime())) rowDateForYear = d;
+        }
+        if (!rowDateForYear) {
+          const matchPindah = dbMasterPindah.find(
+            (p) =>
+              p.tanggal &&
+              ((p.lokasiPengirim && p.lokasiPengirim.trim().toUpperCase() === lokUpper) ||
+                (p.lokasiPenerima && p.lokasiPenerima.trim().toUpperCase() === lokUpper))
+          );
+          if (matchPindah?.tanggal) {
+            const d = new Date(matchPindah.tanggal);
+            if (!isNaN(d.getTime())) rowDateForYear = d;
+          }
+        }
+        const rowYear = rowDateForYear ? rowDateForYear.getFullYear().toString() : '2026';
 
         const diameters = [40, 60, 80, 100];
         const diameterDetails: Record<string, any> = {};
@@ -529,6 +551,10 @@ export async function GET(request: NextRequest) {
             aktBk,
             totalOrder: totalOrderSemua,
             totalDrop: totalDropSemua,
+            statusD40: diameterDetails.d40.status,
+            statusD60: diameterDetails.d60.status,
+            statusD80: diameterDetails.d80.status,
+            statusD100: diameterDetails.d100.status,
           },
           prioritySettings
         );

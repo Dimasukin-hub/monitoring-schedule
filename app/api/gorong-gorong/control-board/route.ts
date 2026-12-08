@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     let endDate: Date | null = null;
     let isFilterActive = false;
 
-    if (yearParam !== null && startMonthParam !== null && endMonthParam !== null) {
+    if (yearParam !== null && yearParam !== 'ALL' && startMonthParam !== null && endMonthParam !== null) {
       const year = parseInt(yearParam, 10);
       const startMonth = parseInt(startMonthParam, 10);
       const endMonth = parseInt(endMonthParam, 10);
@@ -50,6 +50,13 @@ export async function GET(request: NextRequest) {
       if (!isNaN(year) && !isNaN(monthIdx)) {
         startDate = new Date(Date.UTC(year, monthIdx, 1, 0, 0, 0, 0));
         endDate = new Date(Date.UTC(year, monthIdx + 1, 0, 23, 59, 59, 999));
+        isFilterActive = true;
+      }
+    } else if (yearParam !== null && yearParam !== 'ALL') {
+      const year = parseInt(yearParam, 10);
+      if (!isNaN(year)) {
+        startDate = new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0));
+        endDate = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
         isFilterActive = true;
       }
     }
@@ -117,11 +124,20 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 1. Hitung Total Order (mengikuti filter rentang bulan jika aktif)
+    // 1. Hitung Total Order (mengikuti filter rentang bulan/tahun jika aktif, termasuk transaksi ORDER yang belum tersinkron)
+    const linkedOrderTrxIds = new Set<number>(
+      allOrders.map((o) => o.transaksiId).filter((id): id is number => typeof id === 'number')
+    );
     let totalOrderPcs = 0;
     for (const o of allOrders) {
       if (inRange(o.tanggal)) {
         totalOrderPcs += (o.diameter40 || 0) + (o.diameter60 || 0) + (o.diameter80 || 0) + (o.diameter100 || 0);
+      }
+    }
+    for (const t of allFormTrx) {
+      if (t.jenisTransaksi !== 'ORDER' || linkedOrderTrxIds.has(t.id)) continue;
+      if (inRange(t.tanggal)) {
+        totalOrderPcs += (t.qtyD40 || 0) + (t.qtyD60 || 0) + (t.qtyD80 || 0) + (t.qtyD100 || 0);
       }
     }
 
@@ -419,6 +435,33 @@ export async function GET(request: NextRequest) {
             openStats[d.dia].order += d.ord;
             openStats[d.dia].drop += d.drop;
             openStats[d.dia].pasang += bestPasang;
+          }
+        }
+      }
+
+      // Tangani transaksi dinamis form input (mis. data 2027) untuk lokasi yang belum tersinkron ke dbLokasiOrder
+      const dbLokasiSet = new Set(dbLokasiOrder.map((r) => (r.lokasi || '').trim().toUpperCase()));
+      for (const trx of allFormTrx) {
+        const l = (trx.lokasi || '').trim().toUpperCase();
+        if (!l || dbLokasiSet.has(l)) continue;
+        const diaPairs: Array<{ dia: '40' | '60' | '80' | '100'; q: number }> = [
+          { dia: '40', q: trx.qtyD40 || 0 },
+          { dia: '60', q: trx.qtyD60 || 0 },
+          { dia: '80', q: trx.qtyD80 || 0 },
+          { dia: '100', q: trx.qtyD100 || 0 },
+        ];
+        for (const dp of diaPairs) {
+          if (dp.q <= 0) continue;
+          openDiaSet.add(`${l}_${dp.dia}`);
+          if (trx.jenisTransaksi === 'ORDER') {
+            openOrderSum += dp.q;
+            openStats[dp.dia].order += dp.q;
+          } else if (trx.jenisTransaksi === 'DROP') {
+            openDropSum += dp.q;
+            openStats[dp.dia].drop += dp.q;
+          } else if (trx.jenisTransaksi === 'PASANG_MANUAL') {
+            openPasangSum += dp.q;
+            openStats[dp.dia].pasang += dp.q;
           }
         }
       }

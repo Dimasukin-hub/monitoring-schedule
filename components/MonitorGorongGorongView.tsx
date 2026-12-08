@@ -37,12 +37,14 @@ import {
   compareGorongDefaultQueue,
   getDefaultGorongPrioritySettings,
   GORONG_ACTIVITY_CHECKLIST_OPTIONS,
+  GORONG_OPEN_DIAMETER_OPTIONS,
   GorongDropCondition,
+  GorongOpenDiameterKey,
   GorongPrioritySettings,
   GorongSortCategoryKey,
   GorongSortDirection,
 } from '@/lib/gorongGorongPriority';
-import { hasMenuAccess } from '@/lib/menuAccess';
+import { canEditMenu, isMenuViewOnly } from '@/lib/menuAccess';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -157,7 +159,9 @@ export default function MonitorGorongGorongView() {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const canManagePriorityConfig = Boolean(
-    user && hasMenuAccess(user, 'gorong_gorong', 'monitor_gorong_gorong')
+    user &&
+      canEditMenu(user, 'gorong_gorong', 'monitor_gorong_gorong') &&
+      !isMenuViewOnly(user, 'gorong_gorong', 'monitor_gorong_gorong')
   );
   const [priorityConfig, setPriorityConfig] = useState<GorongPrioritySettings>(() =>
     getDefaultGorongPrioritySettings()
@@ -866,7 +870,7 @@ export default function MonitorGorongGorongView() {
     for (const item of listLokasiOrder) {
       if (String(item.statusAll || '').toLowerCase() === 'close') continue;
 
-      const itemYr = item.tahun || (item.tanggalOrder && item.tanggalOrder !== '-' ? item.tanggalOrder.slice(0, 4) : '2026');
+      const itemYr = String(item.tahun || '').trim() || (item.tanggalOrder && item.tanggalOrder !== '-' ? (item.tanggalOrder.match(/(\d{4})/)?.[1] || '2026') : '2026');
       if (selectedYears.length > 0 && !selectedYears.includes(itemYr)) continue;
 
       const st = String(item.status || '').trim().toUpperCase();
@@ -950,11 +954,11 @@ export default function MonitorGorongGorongView() {
       });
     }
 
-    // Filter berdasarkan pilihan tahun di header atas (2025 / 2026)
+    // Filter berdasarkan pilihan tahun di header atas (2025 / 2026 / 2027)
     if (selectedYears.length > 0) {
       list = list.filter((item: any) => {
         const itemYr = String(
-          item.tahun || (item.tanggalOrder && item.tanggalOrder !== '-' ? item.tanggalOrder.slice(0, 4) : '2026')
+          item.tahun || (item.tanggalOrder && item.tanggalOrder !== '-' ? (item.tanggalOrder.match(/(\d{4})/)?.[1] || '2026') : '2026')
         );
         return selectedYears.includes(itemYr);
       });
@@ -1308,13 +1312,14 @@ export default function MonitorGorongGorongView() {
       ? [`d${selectedDiameterFilter}`]
       : ['d40', 'd60', 'd80', 'd100'];
 
-    // 1. Saldo di Lokasi Status OPEN di SEMUA TAHUN (2025 dan 2026)
+    // 1. Saldo di Lokasi Status OPEN (Tahun aktif atau Semua Tahun: 2025, 2026, 2027)
     for (const item of listLokasiOrder) {
       const itemYear = String(
-        item.tahun || (item.tanggalOrder && item.tanggalOrder !== '-' ? item.tanggalOrder.slice(0, 4) : '2026')
+        item.tahun || (item.tanggalOrder && item.tanggalOrder !== '-' ? (item.tanggalOrder.match(/(\d{4})/)?.[1] || '2026') : '2026')
       );
-      const is2025or2026 = itemYear === '2025' || itemYear === '2026';
-      if (!is2025or2026) continue;
+      const isSupportedAllYear = itemYear === '2025' || itemYear === '2026' || itemYear === '2027' || Number(itemYear) >= 2025;
+      const matchesSaldoYear = selectedYears.length > 0 ? selectedYears.includes(itemYear) : isSupportedAllYear;
+      if (!matchesSaldoYear) continue;
 
       const stAll = (item.statusAll || '').trim().toLowerCase();
       if (stAll === 'close') continue;
@@ -1380,7 +1385,7 @@ export default function MonitorGorongGorongView() {
       totalDropAll: summaryData?.kpi?.totalDropAll || 0,
       totalTerpasangAll: summaryData?.kpi?.totalTerpasangAll || terpasangSap,
     };
-  }, [summaryData, listLokasiOrder, filteredOrderList, selectedDiameterFilter, searchQuery, selectedSearchLocations, selectedWilayah, selectedPrioritas, selectedStatusOpenClose, selectedStatusTanaman, selectedTanggalOrder]);
+  }, [summaryData, listLokasiOrder, filteredOrderList, selectedDiameterFilter, selectedYears, searchQuery, selectedSearchLocations, selectedWilayah, selectedPrioritas, selectedStatusOpenClose, selectedStatusTanaman, selectedTanggalOrder]);
 
   // Ringkasan per Wilayah: Langsung terhubung dan mengikuti Tabel List Lokasi Order
   const sortedWilayahBreakdown = useMemo(() => {
@@ -1418,10 +1423,10 @@ export default function MonitorGorongGorongView() {
 
     for (const item of listLokasiOrder) {
       const itemYear = String(
-        item.tahun || (item.tanggalOrder && item.tanggalOrder !== '-' ? item.tanggalOrder.slice(0, 4) : '2026')
+        item.tahun || (item.tanggalOrder && item.tanggalOrder !== '-' ? (item.tanggalOrder.match(/(\d{4})/)?.[1] || '2026') : '2026')
       );
-      const is2025or2026 = itemYear === '2025' || itemYear === '2026';
-      const matchesYear = selectedYears.length > 0 ? selectedYears.includes(itemYear) : is2025or2026;
+      const isSupportedAllYear = itemYear === '2025' || itemYear === '2026' || itemYear === '2027' || Number(itemYear) >= 2025;
+      const matchesYear = selectedYears.length > 0 ? selectedYears.includes(itemYear) : isSupportedAllYear;
       if (!matchesYear) continue;
 
       const wil = String(item.wilayah || '').trim().toUpperCase();
@@ -1764,7 +1769,7 @@ export default function MonitorGorongGorongView() {
             ))}
           </div>
 
-          {/* Tombol Filter Tahun (Semua Tahun, 2025, 2026) */}
+          {/* Tombol Filter Tahun (Semua Tahun, 2025, 2026, 2027) */}
           <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs shrink-0">
             <button
               type="button"
@@ -1777,7 +1782,7 @@ export default function MonitorGorongGorongView() {
             >
               Semua Tahun
             </button>
-            {['2025', '2026'].map((yr) => (
+            {['2025', '2026', '2027'].map((yr) => (
               <button
                 key={yr}
                 type="button"
@@ -4267,6 +4272,7 @@ export default function MonitorGorongGorongView() {
                 {(['1', '2', '3', '4'] as const).map((pKey) => {
                   const rule = draftPriorityConfig.priorities.find((r) => r.priority === pKey);
                   const count = rule?.activities.length || 0;
+                  const openDiaCount = (rule?.openDiameters ?? ['40', '60', '80', '100']).length;
                   const dropLabel =
                     rule?.dropCondition === 'gt_50'
                       ? '> 50%'
@@ -4289,7 +4295,7 @@ export default function MonitorGorongGorongView() {
                         Prioritas {pKey}
                       </div>
                       <div className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        {count} akt • Drop {dropLabel}
+                        {count} akt • {openDiaCount} Ø Open • Drop {dropLabel}
                       </div>
                     </button>
                   );
@@ -4317,6 +4323,18 @@ export default function MonitorGorongGorongView() {
                     activities: exists
                       ? activeRule.activities.filter((a) => a !== act)
                       : [...activeRule.activities, act],
+                  });
+                };
+
+                const activeOpenDiameters: GorongOpenDiameterKey[] =
+                  activeRule.openDiameters ?? ['40', '60', '80', '100'];
+
+                const toggleOpenDiameter = (diaKey: GorongOpenDiameterKey) => {
+                  const exists = activeOpenDiameters.includes(diaKey);
+                  updateActiveRule({
+                    openDiameters: exists
+                      ? activeOpenDiameters.filter((d) => d !== diaKey)
+                      : [...activeOpenDiameters, diaKey],
                   });
                 };
 
@@ -4348,6 +4366,57 @@ export default function MonitorGorongGorongView() {
                             {opt.label}
                           </button>
                         ))}
+                      </div>
+                    </div>
+
+                    {/* Checklist Status Open per Diameter (Ø40, Ø60, Ø80, Ø100) */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="font-bold text-slate-700 dark:text-slate-200">
+                          Status Open Diameter yang Masuk Prioritas {activePriorityTab}
+                        </span>
+                        <div className="flex items-center gap-2 text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateActiveRule({ openDiameters: ['40', '60', '80', '100'] })
+                            }
+                            className="font-bold text-[#00873D] dark:text-emerald-400 hover:underline cursor-pointer"
+                          >
+                            Pilih Semua
+                          </button>
+                          <span className="text-slate-300">|</span>
+                          <button
+                            type="button"
+                            onClick={() => updateActiveRule({ openDiameters: [] })}
+                            className="font-bold text-slate-500 hover:text-rose-500 hover:underline cursor-pointer"
+                          >
+                            Kosongkan
+                          </button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        {GORONG_OPEN_DIAMETER_OPTIONS.map((opt) => {
+                          const checked = activeOpenDiameters.includes(opt.key);
+                          return (
+                            <label
+                              key={opt.key}
+                              className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border cursor-pointer transition-colors select-none ${
+                                checked
+                                  ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700 text-slate-900 dark:text-white font-semibold'
+                                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/50'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleOpenDiameter(opt.key)}
+                                className="rounded border-slate-300 text-[#00873D] focus:ring-[#00873D] accent-[#00873D]"
+                              />
+                              <span className="truncate">{opt.label}</span>
+                            </label>
+                          );
+                        })}
                       </div>
                     </div>
 

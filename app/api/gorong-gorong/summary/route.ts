@@ -497,12 +497,28 @@ export async function GET(request: NextRequest) {
       );
     };
 
-    // 3. Card Saldo di Lokasi (Status OPEN per Diameter khusus Tahun 2025 & 2026)
-    let saldoOpen2025_2026 = 0;
+    // 3. Card Saldo di Lokasi (Status OPEN per Diameter sesuai filter tahun atau Semua Tahun 2025/2026/2027)
+    let saldoOpenCurrent = 0;
     // 4 & 5. % Kedatangan & % Pemasangan (Status OPEN per Diameter)
     let openOrderSum = 0;
     let openDropSum = 0;
     let openPasangSum = 0;
+
+    const resolveLokasiRowYear = (
+      row: (typeof dbLokasiOrder)[number],
+      tData?: { orders: any[]; drops: any[]; manuals: any[] }
+    ): number => {
+      const ordDt = parseDateSafe(row.tanggalOrder);
+      if (ordDt) return ordDt.getFullYear();
+      const drop40Dt = parseDateSafe((row as any).tglDropD40);
+      if (drop40Dt) return drop40Dt.getFullYear();
+      const firstTrx = tData?.orders?.[0] || tData?.drops?.[0] || tData?.manuals?.[0];
+      if (firstTrx?.tanggal) {
+        const dt = new Date(firstTrx.tanggal);
+        if (!isNaN(dt.getTime())) return dt.getFullYear();
+      }
+      return 2026;
+    };
 
     for (const row of dbLokasiOrder) {
       const lok = row.lokasi.trim().toUpperCase();
@@ -514,14 +530,13 @@ export async function GET(request: NextRequest) {
         if (!wList.some((w) => rowWil.includes(w))) continue;
       }
 
-      const rowDt = parseDateSafe(row.tanggalOrder);
-      const rowYear = rowDt ? rowDt.getFullYear() : 2026;
-      const is2025or2026 = rowYear === 2025 || rowYear === 2026;
+      const tData = trxByLok[lok] || { orders: [], drops: [], manuals: [] };
+      const rowYear = resolveLokasiRowYear(row, tData);
+      const matchesSaldoYear = isAllYears ? rowYear >= 2025 : isYearMatching(rowYear);
 
       const isPetakClosed = row.isClosedExcel === true || (row.statusAll || '').trim().toLowerCase() === 'close';
       if (isPetakClosed) continue;
 
-      const tData = trxByLok[lok] || { orders: [], drops: [], manuals: [] };
       const ordM = masterOrderMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
       const drpM = masterDropMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
       const manM = masterManualMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
@@ -571,15 +586,17 @@ export async function GET(request: NextRequest) {
           const bestPasang = Math.max(d.pman, d.psap);
           const sld = d.drop - bestPasang;
 
-          // Saldo khusus tahun 2025 & 2026
-          if (is2025or2026) {
-            saldoOpen2025_2026 += sld;
+          // Saldo sesuai filter tahun aktif (Semua Tahun: >= 2025 mencakup 2025, 2026, 2027)
+          if (matchesSaldoYear) {
+            saldoOpenCurrent += sld;
           }
 
           // Akumulasi rasio open
-          openOrderSum += d.ord;
-          openDropSum += d.drop;
-          openPasangSum += bestPasang; // Terpasang Maksimal untuk Card % Pemasangan
+          if (matchesSaldoYear) {
+            openOrderSum += d.ord;
+            openDropSum += d.drop;
+            openPasangSum += bestPasang; // Terpasang Maksimal untuk Card % Pemasangan
+          }
         }
       }
     }
@@ -595,7 +612,8 @@ export async function GET(request: NextRequest) {
         if (!wList.some((w) => tWil.includes(w))) continue;
       }
       const tYear = trx.tanggal ? new Date(trx.tanggal).getFullYear() : 2026;
-      const is2025or2026 = tYear === 2025 || tYear === 2026;
+      const matchesTrxYear = isAllYears ? tYear >= 2025 : isYearMatching(tYear);
+      if (!matchesTrxYear) continue;
 
       for (const dia of [40, 60, 80, 100]) {
         if (selectedDia && dia !== selectedDia) continue;
@@ -603,10 +621,10 @@ export async function GET(request: NextRequest) {
         if (q <= 0) continue;
 
         if (trx.jenisTransaksi === 'DROP') {
-          if (is2025or2026) saldoOpen2025_2026 += q;
+          saldoOpenCurrent += q;
           openDropSum += q;
         } else if (trx.jenisTransaksi === 'PASANG_MANUAL') {
-          if (is2025or2026) saldoOpen2025_2026 -= q;
+          saldoOpenCurrent -= q;
           openPasangSum += q;
         } else if (trx.jenisTransaksi === 'ORDER') {
           openOrderSum += q;
@@ -748,15 +766,14 @@ export async function GET(request: NextRequest) {
         const matchesWil = rowWil.includes(w) || rowWil.includes(w.replace('AW0', 'Wilayah '));
         if (!matchesWil) continue;
 
-        const rowDt = parseDateSafe(row.tanggalOrder);
-      const rowYear = rowDt ? rowDt.getFullYear() : 2026;
-        const is2025or2026 = rowYear === 2025 || rowYear === 2026;
-        if (!is2025or2026) continue;
+        const tData = trxByLok[lok] || { orders: [], drops: [], manuals: [] };
+        const rowYear = resolveLokasiRowYear(row, tData);
+        const matchesWilYear = isAllYears ? rowYear >= 2025 : isYearMatching(rowYear);
+        if (!matchesWilYear) continue;
 
         const isPetakClosed = row.isClosedExcel === true || (row.statusAll || '').trim().toLowerCase() === 'close';
         if (isPetakClosed) continue;
 
-        const tData = trxByLok[lok] || { orders: [], drops: [], manuals: [] };
         const ordM = masterOrderMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
         const drpM = masterDropMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
         const manM = masterManualMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
@@ -928,7 +945,7 @@ export async function GET(request: NextRequest) {
         kpi: {
           orderYearly: orderYearly,
           terpasangYearly: terpasangSapYearly, // JUMLAH DATA PASANG YANG SAP SAJA (Tahun aktif)
-          saldoCurrent: saldoOpen2025_2026,    // Saldo Open khusus tahun 2025 & 2026
+          saldoCurrent: saldoOpenCurrent,      // Saldo Open sesuai filter tahun aktif (2025, 2026, 2027)
           pctKedatangan: parseFloat(pctKedatanganOpen.toFixed(1)),
           pctPemasangan: parseFloat(pctPemasanganOpen.toFixed(1)),
           totalOrderAll: totalOrderAllMaster > 0 ? totalOrderAllMaster : orderYearly,

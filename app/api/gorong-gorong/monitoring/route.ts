@@ -423,8 +423,30 @@ export async function GET(request: NextRequest) {
 
       const tanggalOrderStr = minOrderDate ? formatToDDMMYYYY(minOrderDate) : formatToDDMMYYYY(snap?.tanggalOrder);
 
-      // Ekstraksi tahun untuk filter tahun
-      let rowYear = minOrderDate ? minOrderDate.getFullYear().toString() : '2026';
+      // Ekstraksi tahun untuk filter tahun (prioritas tanggal order, fallback tanggal drop/manual/pindah)
+      let rowDateForYear: Date | null = minOrderDate;
+      if (!rowDateForYear && drpMaster.tglDrop40) rowDateForYear = drpMaster.tglDrop40;
+      if (!rowDateForYear && trxData.drops.length > 0 && trxData.drops[0]?.tanggal) {
+        const d = new Date(trxData.drops[0].tanggal);
+        if (!isNaN(d.getTime())) rowDateForYear = d;
+      }
+      if (!rowDateForYear && trxData.manuals.length > 0 && trxData.manuals[0]?.tanggal) {
+        const d = new Date(trxData.manuals[0].tanggal);
+        if (!isNaN(d.getTime())) rowDateForYear = d;
+      }
+      if (!rowDateForYear) {
+        const matchPindah = masterPindahs.find(
+          (p) =>
+            p.tanggal &&
+            ((p.lokasiPengirim && p.lokasiPengirim.trim().toUpperCase() === lokUpper) ||
+              (p.lokasiPenerima && p.lokasiPenerima.trim().toUpperCase() === lokUpper))
+        );
+        if (matchPindah?.tanggal) {
+          const d = new Date(matchPindah.tanggal);
+          if (!isNaN(d.getTime())) rowDateForYear = d;
+        }
+      }
+      let rowYear = rowDateForYear ? rowDateForYear.getFullYear().toString() : '2026';
 
       // Hitung metrik untuk 4 diameter
       const diameters = [40, 60, 80, 100];
@@ -567,6 +589,10 @@ export async function GET(request: NextRequest) {
           aktBk,
           totalOrder: totalOrderNow,
           totalDrop: totalDropNow,
+          statusD40: diameterDetails.d40.status,
+          statusD60: diameterDetails.d60.status,
+          statusD80: diameterDetails.d80.status,
+          statusD100: diameterDetails.d100.status,
         },
         prioritySettings
       );

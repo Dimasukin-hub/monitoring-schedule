@@ -723,6 +723,10 @@ export async function syncLokasiOrderDatabase() {
           aktBk: landAktStr,
           totalOrder: totalOrderNow,
           totalDrop: totalDropNow,
+          statusD40,
+          statusD60,
+          statusD80,
+          statusD100,
         },
         prioritySettings
       );

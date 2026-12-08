@@ -757,151 +757,213 @@ export async function GET(request: Request) {
   }
 }
 
+async function prepareAndCreateSingleLand(body: any, db: any = prisma) {
+  const {
+    lokasi,
+    wilayah,
+    luasBruto,
+    luasNetto,
+    status,
+    bulanTanam,
+    rencBkr,
+    year,
+  } = body;
+
+  if (!lokasi || !String(lokasi).trim()) {
+    throw { status: 400, message: 'Nama lokasi / petak wajib diisi' };
+  }
+
+  const cleanLokasi = String(lokasi).trim().toUpperCase();
+  const cleanWilayah = String(wilayah || 'W01').trim();
+  const cleanBruto = Number(luasBruto) || 0;
+  const cleanNetto = Number(luasNetto) || 0;
+  const cleanStatus = status ? String(status).trim() : 'NSBK';
+  const cleanBulanTanam = bulanTanam ? String(bulanTanam).trim() : null;
+  const cleanRencBkr =
+    rencBkr && String(rencBkr).trim() !== '' && String(rencBkr).trim() !== '-'
+      ? String(rencBkr).trim()
+      : null;
+
+  let targetYear = 2026;
+  if (year) {
+    targetYear = parseInt(year, 10) || 2026;
+  } else if (cleanBulanTanam) {
+    const parts = cleanBulanTanam.split('-');
+    if (parts.length === 2) {
+      let yy = parseInt(parts[1], 10);
+      if (yy < 100) yy += 2000;
+      if (!isNaN(yy)) targetYear = yy;
+    }
+  }
+
+  const existing = await db.land.findFirst({
+    where: {
+      lokasi: cleanLokasi,
+      year: targetYear,
+    },
+  });
+
+  if (existing) {
+    throw {
+      status: 400,
+      message: `Lahan dengan lokasi "${cleanLokasi}" untuk tahun ${targetYear} sudah terdaftar di database!`,
+    };
+  }
+
+  const rawRencBero = body.rencanaBero ?? body.aplikasiDetails?.rencanaBero;
+  const rencanaBero =
+    rawRencBero !== undefined && rawRencBero !== null && rawRencBero !== ''
+      ? Number(rawRencBero)
+      : null;
+
+  const cascade = calculateCascadeRencanaDates(cleanRencBkr, rencanaBero);
+
+  const activitiesConfig = [
+    { code: '01.CHOPPER', name: 'Chopper', order: 1, renc: cleanRencBkr },
+    { code: '02.CHOPPER_LU', name: 'Chopper Lu', order: 2, renc: cascade?.chopperLu || null },
+    { code: '03.RH1', name: 'RH1', order: 3, renc: cascade?.rh1 || null },
+    { code: '04.CUTTING_BANANA', name: 'Cutting Banana', order: 4, renc: null },
+    { code: '05.DOLOMIT', name: 'Aplikasi Dolomit', order: 5, renc: cascade?.dolomit || null },
+    { code: '06.DP1', name: 'DP1', order: 6, renc: null },
+    { code: '07.DP_CROSS', name: 'DP Cross', order: 7, renc: null },
+    { code: '08.DP2', name: 'DP2', order: 8, renc: null },
+    { code: '09.BELERANG', name: 'Belerang', order: 9, renc: null },
+    { code: '10.KOMPOS', name: 'Kompos', order: 10, renc: null },
+    { code: '11.BAJAK_AWAL', name: 'Bajak Awal', order: 11, renc: cascade?.bajakMb5Btr || null },
+    { code: '17.SUBSOILER', name: 'Subsoiler', order: 12, renc: cascade?.subsoilerSs1 || null },
+    { code: '18.FINISHING_HARROW', name: 'Finishing Harrow', order: 13, renc: null },
+    { code: '19.FINISHING_ROTARY', name: 'Finishing Rotary', order: 14, renc: cascade?.finishingRotaryFh1 || null },
+    { code: '20.ROTARY_FH2', name: 'Rotary FH2', order: 15, renc: null },
+    { code: '21.RIDGER', name: 'Ridger', order: 16, renc: cascade?.ridger || null },
+    { code: '22.JALAN_SAL', name: 'Jalan & Saluran', order: 17, renc: cascade?.jalanSal || null },
+    { code: '22.SIAP_TANAM', name: 'Siap Tanam', order: 18, renc: null },
+    { code: '23.PROSES_TNM', name: 'Proses Tanam', order: 19, renc: null },
+    { code: '24.SLS_TANAM', name: 'Selesai Tanam', order: 20, renc: null },
+  ];
+
+  const aplikasiDetails: Record<string, any> = {};
+  if (rencanaBero !== null) {
+    aplikasiDetails.rencanaBero = rencanaBero;
+  }
+  if (cleanRencBkr) {
+    aplikasiDetails.chopper = cleanRencBkr;
+  }
+  if (cascade) {
+    aplikasiDetails.dolomit = cascade.dolomit;
+    aplikasiDetails.chopperLu = cascade.chopperLu;
+    aplikasiDetails.rh1 = cascade.rh1;
+    aplikasiDetails.rencAwalMb5Btr = cascade.bajakMb5Btr;
+    aplikasiDetails.bajakAwalMb5Btr = cascade.bajakMb5Btr;
+    aplikasiDetails.subsoilerSs1 = cascade.subsoilerSs1;
+    aplikasiDetails.finishingRotaryFh1 = cascade.finishingRotaryFh1;
+    aplikasiDetails.ridger = cascade.ridger;
+    aplikasiDetails.jalanSal = cascade.jalanSal;
+  }
+
+  return db.land.create({
+    data: {
+      lokasi: cleanLokasi,
+      wilayah: cleanWilayah,
+      year: targetYear,
+      luasBruto: cleanBruto,
+      luasNetto: cleanNetto,
+      status: cleanStatus,
+      statusAplikasi: cleanStatus,
+      bulanTanam: cleanBulanTanam,
+      rencBkr: cleanRencBkr,
+      rencBajak: cascade?.bajakMb5Btr || null,
+      aplikasiTerakhir: 'Persiapan Bongkar',
+      aplikasiDetails,
+      activities: {
+        create: activitiesConfig.map((act) => ({
+          code: act.code,
+          name: act.name,
+          stepOrder: act.order,
+          rencanaDate: act.renc,
+          realisasiDate: null,
+          status: 'PENDING',
+        })),
+      },
+    },
+    include: {
+      activities: true,
+    },
+  });
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const {
-      lokasi,
-      wilayah,
-      luasBruto,
-      luasNetto,
-      status,
-      bulanTanam,
-      rencBkr,
-      year,
-    } = body;
 
-    if (!lokasi || !String(lokasi).trim()) {
-      return NextResponse.json(
-        { success: false, error: 'Nama lokasi / petak wajib diisi' },
-        { status: 400 }
-      );
-    }
-
-    const cleanLokasi = String(lokasi).trim();
-    const cleanWilayah = String(wilayah || 'W01').trim();
-    const cleanBruto = Number(luasBruto) || 0;
-    const cleanNetto = Number(luasNetto) || 0;
-    const cleanStatus = status ? String(status).trim() : 'NSBK';
-    const cleanBulanTanam = bulanTanam ? String(bulanTanam).trim() : null;
-    const cleanRencBkr = rencBkr && String(rencBkr).trim() !== '' && String(rencBkr).trim() !== '-' ? String(rencBkr).trim() : null;
-
-    // Determine target year
-    let targetYear = 2026;
-    if (year) {
-      targetYear = parseInt(year, 10) || 2026;
-    } else if (cleanBulanTanam) {
-      const parts = cleanBulanTanam.split('-');
-      if (parts.length === 2) {
-        let yy = parseInt(parts[1], 10);
-        if (yy < 100) yy += 2000;
-        if (!isNaN(yy)) targetYear = yy;
+    if (Array.isArray(body?.items)) {
+      const items = body.items;
+      if (items.length === 0) {
+        return NextResponse.json(
+          { success: false, error: 'Minimal 1 data lokasi wajib diisi.' },
+          { status: 400 }
+        );
       }
-    }
 
-    // Check if duplicate in the same year
-    const existing = await prisma.land.findFirst({
-      where: {
-        lokasi: cleanLokasi,
-        year: targetYear,
-      },
-    });
+      const seenPair = new Set<string>();
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const cleanLok = String(it?.lokasi || '').trim().toUpperCase();
+        if (!cleanLok) {
+          return NextResponse.json(
+            { success: false, error: `Baris #${i + 1}: Nama lokasi / petak wajib diisi` },
+            { status: 400 }
+          );
+        }
+        let yr = 2026;
+        if (it?.year) yr = parseInt(it.year, 10) || 2026;
+        else if (it?.bulanTanam) {
+          const p = String(it.bulanTanam).trim().split('-');
+          if (p.length === 2) {
+            let yy = parseInt(p[1], 10);
+            if (yy < 100) yy += 2000;
+            if (!isNaN(yy)) yr = yy;
+          }
+        }
+        const pairKey = `${cleanLok}_${yr}`;
+        if (seenPair.has(pairKey)) {
+          return NextResponse.json(
+            { success: false, error: `Lokasi "${cleanLok}" (${yr}) terduplikasi di dalam daftar input.` },
+            { status: 400 }
+          );
+        }
+        seenPair.add(pairKey);
+      }
 
-    if (existing) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `Lahan dengan lokasi "${cleanLokasi}" untuk tahun ${targetYear} sudah terdaftar di database!`,
+      const createdList = await prisma.$transaction(
+        async (tx) => {
+          const list = [];
+          for (const it of items) {
+            const created = await prepareAndCreateSingleLand(it, tx);
+            list.push(created);
+          }
+          return list;
         },
-        { status: 400 }
+        { timeout: 20000 }
       );
+
+      return NextResponse.json({
+        success: true,
+        message: `${createdList.length} data lahan berhasil ditambahkan.`,
+        data: createdList,
+      });
     }
 
-    const rawRencBero = body.rencanaBero ?? body.aplikasiDetails?.rencanaBero;
-    const rencanaBero = rawRencBero !== undefined && rawRencBero !== null && rawRencBero !== '' ? Number(rawRencBero) : null;
-
-    // Calculate cascade dates if Rencana Bongkar (Chopper) is provided
-    const cascade = calculateCascadeRencanaDates(cleanRencBkr, rencanaBero);
-
-    // Standard 20 activity pipeline with auto-cascade dates
-    const activitiesConfig = [
-      { code: '01.CHOPPER', name: 'Chopper', order: 1, renc: cleanRencBkr },
-      { code: '02.CHOPPER_LU', name: 'Chopper Lu', order: 2, renc: cascade?.chopperLu || null },
-      { code: '03.RH1', name: 'RH1', order: 3, renc: cascade?.rh1 || null },
-      { code: '04.CUTTING_BANANA', name: 'Cutting Banana', order: 4, renc: null },
-      { code: '05.DOLOMIT', name: 'Aplikasi Dolomit', order: 5, renc: cascade?.dolomit || null },
-      { code: '06.DP1', name: 'DP1', order: 6, renc: null },
-      { code: '07.DP_CROSS', name: 'DP Cross', order: 7, renc: null },
-      { code: '08.DP2', name: 'DP2', order: 8, renc: null },
-      { code: '09.BELERANG', name: 'Belerang', order: 9, renc: null },
-      { code: '10.KOMPOS', name: 'Kompos', order: 10, renc: null },
-      { code: '11.BAJAK_AWAL', name: 'Bajak Awal', order: 11, renc: cascade?.bajakMb5Btr || null },
-      { code: '17.SUBSOILER', name: 'Subsoiler', order: 12, renc: cascade?.subsoilerSs1 || null },
-      { code: '18.FINISHING_HARROW', name: 'Finishing Harrow', order: 13, renc: null },
-      { code: '19.FINISHING_ROTARY', name: 'Finishing Rotary', order: 14, renc: cascade?.finishingRotaryFh1 || null },
-      { code: '20.ROTARY_FH2', name: 'Rotary FH2', order: 15, renc: null },
-      { code: '21.RIDGER', name: 'Ridger', order: 16, renc: cascade?.ridger || null },
-      { code: '22.JALAN_SAL', name: 'Jalan & Saluran', order: 17, renc: cascade?.jalanSal || null },
-      { code: '22.SIAP_TANAM', name: 'Siap Tanam', order: 18, renc: null },
-      { code: '23.PROSES_TNM', name: 'Proses Tanam', order: 19, renc: null },
-      { code: '24.SLS_TANAM', name: 'Selesai Tanam', order: 20, renc: null },
-    ];
-
-    const aplikasiDetails: Record<string, any> = {};
-    if (rencanaBero !== null) {
-      aplikasiDetails.rencanaBero = rencanaBero;
-    }
-    if (cleanRencBkr) {
-      aplikasiDetails.chopper = cleanRencBkr;
-    }
-    if (cascade) {
-      aplikasiDetails.dolomit = cascade.dolomit;
-      aplikasiDetails.chopperLu = cascade.chopperLu;
-      aplikasiDetails.rh1 = cascade.rh1;
-      aplikasiDetails.rencAwalMb5Btr = cascade.bajakMb5Btr;
-      aplikasiDetails.bajakAwalMb5Btr = cascade.bajakMb5Btr;
-      aplikasiDetails.subsoilerSs1 = cascade.subsoilerSs1;
-      aplikasiDetails.finishingRotaryFh1 = cascade.finishingRotaryFh1;
-      aplikasiDetails.ridger = cascade.ridger;
-      aplikasiDetails.jalanSal = cascade.jalanSal;
-    }
-
-    const newLand = await prisma.land.create({
-      data: {
-        lokasi: cleanLokasi,
-        wilayah: cleanWilayah,
-        year: targetYear,
-        luasBruto: cleanBruto,
-        luasNetto: cleanNetto,
-        status: cleanStatus,
-        statusAplikasi: cleanStatus,
-        bulanTanam: cleanBulanTanam,
-        rencBkr: cleanRencBkr,
-        rencBajak: cascade?.bajakMb5Btr || null,
-        aplikasiTerakhir: 'Persiapan Bongkar',
-        aplikasiDetails,
-        activities: {
-          create: activitiesConfig.map((act) => ({
-            code: act.code,
-            name: act.name,
-            stepOrder: act.order,
-            rencanaDate: act.renc,
-            realisasiDate: null,
-            status: 'PENDING',
-          })),
-        },
-      },
-      include: {
-        activities: true,
-      },
-    });
+    const newLand = await prepareAndCreateSingleLand(body);
 
     return NextResponse.json({
       success: true,
-      message: `Data lahan "${cleanLokasi}" berhasil ditambahkan.`,
+      message: `Data lahan "${newLand.lokasi}" berhasil ditambahkan.`,
       data: newLand,
     });
   } catch (error: any) {
+    if (error && typeof error.status === 'number' && error.message) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     console.error('Error creating new land:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }

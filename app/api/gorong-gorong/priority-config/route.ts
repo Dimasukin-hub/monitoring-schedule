@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { hasMenuAccess, sanitizeAllowedMenus } from '@/lib/menuAccess';
+import { canEditMenu, isMenuViewOnly, sanitizeAllowedMenus } from '@/lib/menuAccess';
 import {
   getAvailableGorongActivities,
   loadGorongPrioritySettings,
@@ -66,11 +66,14 @@ async function verifyMonitorGorongSession(
       }
     }
 
-    if (!hasMenuAccess(actor, 'gorong_gorong', 'monitor_gorong_gorong')) {
+    if (
+      !canEditMenu(actor, 'gorong_gorong', 'monitor_gorong_gorong') ||
+      isMenuViewOnly(actor, 'gorong_gorong', 'monitor_gorong_gorong')
+    ) {
       return {
         authorized: false,
         response: NextResponse.json(
-          { success: false, message: 'Akses ditolak. Akun Anda tidak memiliki akses menu Monitor Gorong-Gorong.' },
+          { success: false, message: 'Akses ditolak. Akun Anda tidak memiliki izin mengubah Atur Prioritas Monitor Gorong-Gorong.' },
           { status: 403 }
         ),
       };
