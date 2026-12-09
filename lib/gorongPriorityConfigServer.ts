@@ -3,6 +3,7 @@ import {
   computeGorongPrioritasWithSettings,
   getDefaultGorongPrioritySettings,
   GORONG_ACTIVITY_CHECKLIST_OPTIONS,
+  GORONG_PLANT_STATUS_OPTIONS,
   GorongPrioritySettings,
   normalizeGorongActivityName,
   sanitizeGorongPrioritySettings,
@@ -81,6 +82,37 @@ export async function getAvailableGorongActivities(): Promise<string[]> {
     for (const r of rows) {
       const normalized = normalizeGorongActivityName(r.aktBk);
       if (normalized) resultSet.add(normalized);
+    }
+  } catch {
+    // Ignore read failure; standard checklist remains available
+  }
+  return Array.from(resultSet).sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+}
+
+/**
+ * Return standard plant status options merged with distinct Open plant statuses from the database.
+ */
+export async function getAvailableGorongPlantStatuses(): Promise<string[]> {
+  const resultSet = new Set<string>(GORONG_PLANT_STATUS_OPTIONS);
+  try {
+    const [lokRows, masterRows] = await Promise.all([
+      prisma.lokasiOrderGorongGorong.findMany({
+        where: { NOT: { statusAll: { equals: 'Close', mode: 'insensitive' } } },
+        select: { statusTanaman: true },
+        distinct: ['statusTanaman'],
+      }),
+      prisma.masterStatusLokasi.findMany({
+        select: { status: true },
+        distinct: ['status'],
+      }),
+    ]);
+    for (const r of lokRows) {
+      const clean = String(r.statusTanaman || '').trim().toUpperCase();
+      if (clean && clean !== '-') resultSet.add(clean);
+    }
+    for (const m of masterRows) {
+      const clean = String(m.status || '').trim().toUpperCase();
+      if (clean && clean !== '-') resultSet.add(clean);
     }
   } catch {
     // Ignore read failure; standard checklist remains available

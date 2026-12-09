@@ -656,8 +656,21 @@ export async function GET(request: NextRequest) {
       return st === 'open' || st === '-' || st === 'close';
     };
 
+    const dbLokasiSetAll = new Set(dbLokasiOrder.map((r) => r.lokasi.trim().toUpperCase()));
     const monthlyAllowedByLok = new Map<string, boolean>();
-    // Diambil murni dari LokasiOrderGorongGorong berdasarkan bulan tanggalOrder dan filter tahun aktif
+    const getUnlinkedTrxSum = (arr: any[] | undefined, dia: number, linkedIds: Set<number>) => {
+      if (!arr || arr.length === 0) return 0;
+      return arr.reduce(
+        (acc, it) =>
+          linkedIds.has(it.id)
+            ? acc
+            : acc + (dia === 40 ? (it.qtyD40 || 0) : dia === 60 ? (it.qtyD60 || 0) : dia === 80 ? (it.qtyD80 || 0) : (it.qtyD100 || 0)),
+        0
+      );
+    };
+
+    // Mengikuti penentuan bulan/tahun dari LokasiOrderGorongGorong.tanggalOrder dan filter tahun aktif,
+    // namun mengambil kuantiti dari Master Data terbaru (Order/Drop/Pasang Manual/SAP) agar selalu langsung sinkron
     for (const row of dbLokasiOrder) {
       const lok = row.lokasi.trim().toUpperCase();
       if (isExcludedGorongGorongLocation(lok)) continue;
@@ -679,11 +692,45 @@ export async function GET(request: NextRequest) {
       const mIdx = d.getMonth();
       if (mIdx < 0 || mIdx >= 12) continue;
 
+      const tData = trxByLok[lok] || { orders: [], drops: [], manuals: [] };
+      const ordM = masterOrderMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
+      const drpM = masterDropMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
+      const manM = masterManualMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
+      const sapM = lokasiSapMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
+
       const diaList = [
-        { dia: 40, ord: row.orderD40 || 0, drop: row.dropD40 || 0, pman: row.pasangManD40 || 0, psap: row.pasangSapD40 || 0, status: row.statusD40 },
-        { dia: 60, ord: row.orderD60 || 0, drop: row.dropD60 || 0, pman: row.pasangManD60 || 0, psap: row.pasangSapD60 || 0, status: row.statusD60 },
-        { dia: 80, ord: row.orderD80 || 0, drop: row.dropD80 || 0, pman: row.pasangManD80 || 0, psap: row.pasangSapD80 || 0, status: row.statusD80 },
-        { dia: 100, ord: row.orderD100 || 0, drop: row.dropD100 || 0, pman: row.pasangManD100 || 0, psap: row.pasangSapD100 || 0, status: row.statusD100 },
+        {
+          dia: 40,
+          ord: (masterOrderMap.has(lok) ? ordM.d40 : (row.orderD40 || 0)) + getUnlinkedTrxSum(tData.orders, 40, linkedOrderTrxIds),
+          drop: (masterDropMap.has(lok) ? drpM.d40 : (row.dropD40 || 0)) + getUnlinkedTrxSum(tData.drops, 40, linkedDropTrxIds),
+          pman: (masterManualMap.has(lok) ? manM.d40 : (row.pasangManD40 || 0)) + getUnlinkedTrxSum(tData.manuals, 40, linkedManualTrxIds),
+          psap: lokasiSapMap.has(lok) ? sapM.d40 : (row.pasangSapD40 || 0),
+          status: row.statusD40,
+        },
+        {
+          dia: 60,
+          ord: (masterOrderMap.has(lok) ? ordM.d60 : (row.orderD60 || 0)) + getUnlinkedTrxSum(tData.orders, 60, linkedOrderTrxIds),
+          drop: (masterDropMap.has(lok) ? drpM.d60 : (row.dropD60 || 0)) + getUnlinkedTrxSum(tData.drops, 60, linkedDropTrxIds),
+          pman: (masterManualMap.has(lok) ? manM.d60 : (row.pasangManD60 || 0)) + getUnlinkedTrxSum(tData.manuals, 60, linkedManualTrxIds),
+          psap: lokasiSapMap.has(lok) ? sapM.d60 : (row.pasangSapD60 || 0),
+          status: row.statusD60,
+        },
+        {
+          dia: 80,
+          ord: (masterOrderMap.has(lok) ? ordM.d80 : (row.orderD80 || 0)) + getUnlinkedTrxSum(tData.orders, 80, linkedOrderTrxIds),
+          drop: (masterDropMap.has(lok) ? drpM.d80 : (row.dropD80 || 0)) + getUnlinkedTrxSum(tData.drops, 80, linkedDropTrxIds),
+          pman: (masterManualMap.has(lok) ? manM.d80 : (row.pasangManD80 || 0)) + getUnlinkedTrxSum(tData.manuals, 80, linkedManualTrxIds),
+          psap: lokasiSapMap.has(lok) ? sapM.d80 : (row.pasangSapD80 || 0),
+          status: row.statusD80,
+        },
+        {
+          dia: 100,
+          ord: (masterOrderMap.has(lok) ? ordM.d100 : (row.orderD100 || 0)) + getUnlinkedTrxSum(tData.orders, 100, linkedOrderTrxIds),
+          drop: (masterDropMap.has(lok) ? drpM.d100 : (row.dropD100 || 0)) + getUnlinkedTrxSum(tData.drops, 100, linkedDropTrxIds),
+          pman: (masterManualMap.has(lok) ? manM.d100 : (row.pasangManD100 || 0)) + getUnlinkedTrxSum(tData.manuals, 100, linkedManualTrxIds),
+          psap: lokasiSapMap.has(lok) ? sapM.d100 : (row.pasangSapD100 || 0),
+          status: row.statusD100,
+        },
       ];
 
       for (const diaItem of diaList) {
@@ -696,10 +743,11 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Tambahkan transaksi dinamis dari form input (allTrx) yang belum tersinkron ke tabel master
+    // Tambahkan transaksi dinamis dari form input (allTrx) untuk lokasi yang belum terdaftar di LokasiOrderGorongGorong
     for (const trx of allTrx) {
       const lok = trx.lokasi.trim().toUpperCase();
       if (isExcludedGorongGorongLocation(lok)) continue;
+      if (dbLokasiSetAll.has(lok)) continue;
       if (monthlyAllowedByLok.get(lok) === false) continue;
       if (!trx.tanggal) continue;
       const d = new Date(trx.tanggal);
@@ -725,7 +773,8 @@ export async function GET(request: NextRequest) {
           monthlyData[mIdx].order += qty;
         }
       } else if (trx.jenisTransaksi === 'DROP') {
-        if (!linkedDropTrxIds.has(trx.id)) {
+        // Lokasi tanpa tanggalOrder tetap dibiarkan tidak masuk ke Grafik Tren Bulanan
+        if (!linkedDropTrxIds.has(trx.id) && (masterOrderMap.has(lok) || trxOrderLok.has(lok))) {
           monthlyData[mIdx].drop += qty;
         }
       } else if (trx.jenisTransaksi === 'PASANG_MANUAL') {

@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     const startOfDay = new Date(Date.UTC(yyyy, mm, dd, 0, 0, 0, 0) - utcOffsetMs);
     const endOfDay = new Date(Date.UTC(yyyy, mm, dd, 23, 59, 59, 999) - utcOffsetMs);
 
-    const rawTransactions = await prisma.transaksiGorongGorong.findMany({
+    const transactions = await prisma.transaksiGorongGorong.findMany({
       where: {
         jenisTransaksi: { in: ['DROP', 'PASANG_MANUAL'] },
         tanggal: {
@@ -26,11 +26,6 @@ export async function GET(request: NextRequest) {
       },
       orderBy: { id: 'desc' },
     });
-
-    // Kecualikan transaksi Pindah Lokasi (pindah drop yang memiliki lokasiAsal) agar Drop hari ini murni Drop saja
-    const transactions = rawTransactions.filter(
-      (t) => !(t.jenisTransaksi === 'DROP' && Boolean(t.lokasiAsal && t.lokasiAsal.trim() !== ''))
-    );
 
     // 1. Hitung total Drop per Diameter
     const dropItems = transactions.filter((t) => t.jenisTransaksi === 'DROP');

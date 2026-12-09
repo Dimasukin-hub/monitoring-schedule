@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { canEditMenu, isMenuViewOnly, sanitizeAllowedMenus } from '@/lib/menuAccess';
 import {
   getAvailableGorongActivities,
+  getAvailableGorongPlantStatuses,
   loadGorongPrioritySettings,
   resetGorongPrioritySettings,
   saveGorongPrioritySettings,
@@ -90,14 +91,16 @@ async function verifyMonitorGorongSession(
 
 export async function GET() {
   try {
-    const [settings, availableActivities] = await Promise.all([
+    const [settings, availableActivities, availableStatuses] = await Promise.all([
       loadGorongPrioritySettings(),
       getAvailableGorongActivities(),
+      getAvailableGorongPlantStatuses(),
     ]);
     return NextResponse.json({
       success: true,
       data: settings,
       availableActivities,
+      availableStatuses,
     });
   } catch (error: any) {
     console.error('Error in GET /api/gorong-gorong/priority-config:', error);

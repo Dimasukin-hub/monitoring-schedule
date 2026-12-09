@@ -37,9 +37,8 @@ import {
   compareGorongDefaultQueue,
   getDefaultGorongPrioritySettings,
   GORONG_ACTIVITY_CHECKLIST_OPTIONS,
-  GORONG_OPEN_DIAMETER_OPTIONS,
+  GORONG_PLANT_STATUS_OPTIONS,
   GorongDropCondition,
-  GorongOpenDiameterKey,
   GorongPrioritySettings,
   GorongSortCategoryKey,
   GorongSortDirection,
@@ -168,6 +167,9 @@ export default function MonitorGorongGorongView() {
   );
   const [availableConfigActivities, setAvailableConfigActivities] = useState<string[]>(
     GORONG_ACTIVITY_CHECKLIST_OPTIONS
+  );
+  const [availableConfigPlantStatuses, setAvailableConfigPlantStatuses] = useState<string[]>(
+    GORONG_PLANT_STATUS_OPTIONS
   );
   const [isPriorityModalOpen, setIsPriorityModalOpen] = useState(false);
   const [draftPriorityConfig, setDraftPriorityConfig] = useState<GorongPrioritySettings>(() =>
@@ -354,9 +356,11 @@ export default function MonitorGorongGorongView() {
     wilayahBarData: [],
   });
 
+  const loadDataRef = useRef<(silent?: boolean) => Promise<void> | void>(() => {});
+
   const fetchDailyRealisasi = async () => {
     try {
-      const res = await fetch('/api/gorong-gorong/realisasi-harian');
+      const res = await fetch('/api/gorong-gorong/realisasi-harian', { cache: 'no-store' });
       const json = await res.json();
       if (json.success && json.data) {
         setDailyRealisasiData(json.data);
@@ -370,7 +374,7 @@ export default function MonitorGorongGorongView() {
   useEffect(() => {
     fetchDailyRealisasi();
     const handleUpdate = () => {
-      loadData(true);
+      loadDataRef.current(true);
       fetchDailyRealisasi();
     };
     window.addEventListener('gorong_gorong_updated', handleUpdate);
@@ -403,6 +407,9 @@ export default function MonitorGorongGorongView() {
         if (res.success && Array.isArray(res.availableActivities) && res.availableActivities.length > 0) {
           setAvailableConfigActivities(res.availableActivities);
         }
+        if (res.success && Array.isArray(res.availableStatuses) && res.availableStatuses.length > 0) {
+          setAvailableConfigPlantStatuses(res.availableStatuses);
+        }
       })
       .catch((err) => console.error('Error fetching priority config:', err));
   }, []);
@@ -430,8 +437,8 @@ export default function MonitorGorongGorongView() {
       if (allSearch) params.set('search', allSearch);
 
       const [summaryRes, monitoringRes] = await Promise.all([
-        fetch(`/api/gorong-gorong/summary?${params.toString()}`).then((r) => r.json()),
-        fetch(`/api/gorong-gorong/monitoring`).then((r) => r.json()),
+        fetch(`/api/gorong-gorong/summary?${params.toString()}`, { cache: 'no-store' }).then((r) => r.json()),
+        fetch(`/api/gorong-gorong/monitoring`, { cache: 'no-store' }).then((r) => r.json()),
       ]);
 
       if (summaryRes.success) {
@@ -452,6 +459,8 @@ export default function MonitorGorongGorongView() {
       setIsRefreshing(false);
     }
   };
+
+  loadDataRef.current = loadData;
 
   useEffect(() => {
     loadData();
@@ -2517,13 +2526,22 @@ export default function MonitorGorongGorongView() {
                     <tr key={`daily-trx-${trx.id || idx}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="py-1 px-1 text-center font-mono text-slate-400">{idx + 1}</td>
                       <td className="py-1 px-1 text-center font-bold">
-                        <span className={`inline-block px-1 py-0.2 rounded text-[9px] ${
-                          trx.jenisTransaksi === 'DROP'
-                            ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
-                            : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                        }`}>
-                          {trx.jenisTransaksi === 'DROP' ? 'Drop' : 'Pasang'}
-                        </span>
+                        {(() => {
+                          const isDrop = trx.jenisTransaksi === 'DROP';
+                          const isPindah = isDrop && Boolean(trx.lokasiAsal && String(trx.lokasiAsal).trim() !== '' && String(trx.lokasiAsal).trim() !== '-');
+                          return (
+                            <span
+                              className={`inline-block px-1 py-0.2 rounded text-[9px] whitespace-nowrap ${
+                                isDrop
+                                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
+                                  : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                              }`}
+                              title={isPindah ? `Pindah dari ${trx.lokasiAsal} ke ${trx.lokasi}` : undefined}
+                            >
+                              {isPindah ? 'Drop (Pindah Lokasi)' : isDrop ? 'Drop' : 'Pasang'}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="py-1 px-1 text-center font-bold text-slate-800 dark:text-slate-200">{trx.lokasi}</td>
                       <td className="py-1 px-1 text-center text-slate-600 dark:text-slate-400">{trx.wilayah || '-'}</td>
@@ -4272,7 +4290,7 @@ export default function MonitorGorongGorongView() {
                 {(['1', '2', '3', '4'] as const).map((pKey) => {
                   const rule = draftPriorityConfig.priorities.find((r) => r.priority === pKey);
                   const count = rule?.activities.length || 0;
-                  const openDiaCount = (rule?.openDiameters ?? ['40', '60', '80', '100']).length;
+                  const statusCount = (rule?.statuses ?? availableConfigPlantStatuses).length;
                   const dropLabel =
                     rule?.dropCondition === 'gt_50'
                       ? '> 50%'
@@ -4295,7 +4313,7 @@ export default function MonitorGorongGorongView() {
                         Prioritas {pKey}
                       </div>
                       <div className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        {count} akt • {openDiaCount} Ø Open • Drop {dropLabel}
+                        {count} akt • {statusCount} status • Drop {dropLabel}
                       </div>
                     </button>
                   );
@@ -4326,15 +4344,15 @@ export default function MonitorGorongGorongView() {
                   });
                 };
 
-                const activeOpenDiameters: GorongOpenDiameterKey[] =
-                  activeRule.openDiameters ?? ['40', '60', '80', '100'];
+                const activePlantStatuses: string[] =
+                  activeRule.statuses ?? availableConfigPlantStatuses;
 
-                const toggleOpenDiameter = (diaKey: GorongOpenDiameterKey) => {
-                  const exists = activeOpenDiameters.includes(diaKey);
+                const togglePlantStatus = (stVal: string) => {
+                  const exists = activePlantStatuses.includes(stVal);
                   updateActiveRule({
-                    openDiameters: exists
-                      ? activeOpenDiameters.filter((d) => d !== diaKey)
-                      : [...activeOpenDiameters, diaKey],
+                    statuses: exists
+                      ? activePlantStatuses.filter((s) => s !== stVal)
+                      : [...activePlantStatuses, stVal],
                   });
                 };
 
@@ -4369,17 +4387,17 @@ export default function MonitorGorongGorongView() {
                       </div>
                     </div>
 
-                    {/* Checklist Status Open per Diameter (Ø40, Ø60, Ø80, Ø100) */}
+                    {/* Checklist Status Tanaman (Open) yang Masuk Prioritas */}
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
                         <span className="font-bold text-slate-700 dark:text-slate-200">
-                          Status Open Diameter yang Masuk Prioritas {activePriorityTab}
+                          Status Tanaman (Open) yang Masuk Prioritas {activePriorityTab}
                         </span>
                         <div className="flex items-center gap-2 text-[11px]">
                           <button
                             type="button"
                             onClick={() =>
-                              updateActiveRule({ openDiameters: ['40', '60', '80', '100'] })
+                              updateActiveRule({ statuses: [...availableConfigPlantStatuses] })
                             }
                             className="font-bold text-[#00873D] dark:text-emerald-400 hover:underline cursor-pointer"
                           >
@@ -4388,19 +4406,19 @@ export default function MonitorGorongGorongView() {
                           <span className="text-slate-300">|</span>
                           <button
                             type="button"
-                            onClick={() => updateActiveRule({ openDiameters: [] })}
+                            onClick={() => updateActiveRule({ statuses: [] })}
                             className="font-bold text-slate-500 hover:text-rose-500 hover:underline cursor-pointer"
                           >
                             Kosongkan
                           </button>
                         </div>
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                        {GORONG_OPEN_DIAMETER_OPTIONS.map((opt) => {
-                          const checked = activeOpenDiameters.includes(opt.key);
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                        {availableConfigPlantStatuses.map((stVal) => {
+                          const checked = activePlantStatuses.includes(stVal);
                           return (
                             <label
-                              key={opt.key}
+                              key={stVal}
                               className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border cursor-pointer transition-colors select-none ${
                                 checked
                                   ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700 text-slate-900 dark:text-white font-semibold'
@@ -4410,10 +4428,10 @@ export default function MonitorGorongGorongView() {
                               <input
                                 type="checkbox"
                                 checked={checked}
-                                onChange={() => toggleOpenDiameter(opt.key)}
+                                onChange={() => togglePlantStatus(stVal)}
                                 className="rounded border-slate-300 text-[#00873D] focus:ring-[#00873D] accent-[#00873D]"
                               />
-                              <span className="truncate">{opt.label}</span>
+                              <span className="truncate">{stVal}</span>
                             </label>
                           );
                         })}

@@ -159,24 +159,16 @@ export function computeGorongPrioritas({
 // =============================================================================
 
 export type GorongDropCondition = 'all' | 'lte_50' | 'gt_50';
-export type GorongOpenDiameterKey = '40' | '60' | '80' | '100';
 export type GorongSortCategoryKey = 'aktBk' | 'umurBulan' | 'tanggalOrder' | 'dsmBk' | 'dsmSt';
 export type GorongSortDirection = 'asc' | 'desc';
 
-export const GORONG_OPEN_DIAMETER_OPTIONS: Array<{ key: GorongOpenDiameterKey; label: string }> = [
-  { key: '40', label: 'Ø40 Open' },
-  { key: '60', label: 'Ø60 Open' },
-  { key: '80', label: 'Ø80 Open' },
-  { key: '100', label: 'Ø100 Open' },
-];
-
-const ALL_GORONG_OPEN_DIAMETERS: GorongOpenDiameterKey[] = ['40', '60', '80', '100'];
+export const GORONG_PLANT_STATUS_OPTIONS: string[] = ['BB', 'BK', 'FC', 'SC', 'ST'];
 
 export interface GorongPriorityRuleEntry {
   priority: '1' | '2' | '3' | '4';
   activities: string[];
   dropCondition: GorongDropCondition;
-  openDiameters?: GorongOpenDiameterKey[];
+  statuses?: string[];
 }
 
 export interface GorongSortCategoryRule {
@@ -270,25 +262,25 @@ export function getDefaultGorongPrioritySettings(): GorongPrioritySettings {
         priority: '1',
         activities: [...GROUP_1_DEFAULT_ACTIVITIES],
         dropCondition: 'lte_50',
-        openDiameters: [...ALL_GORONG_OPEN_DIAMETERS],
+        statuses: [...GORONG_PLANT_STATUS_OPTIONS],
       },
       {
         priority: '2',
         activities: [...GROUP_2_DEFAULT_ACTIVITIES],
         dropCondition: 'lte_50',
-        openDiameters: [...ALL_GORONG_OPEN_DIAMETERS],
+        statuses: [...GORONG_PLANT_STATUS_OPTIONS],
       },
       {
         priority: '3',
         activities: [...GROUP_2_DEFAULT_ACTIVITIES],
         dropCondition: 'gt_50',
-        openDiameters: [...ALL_GORONG_OPEN_DIAMETERS],
+        statuses: [...GORONG_PLANT_STATUS_OPTIONS],
       },
       {
         priority: '4',
         activities: [...GROUP_1_DEFAULT_ACTIVITIES],
         dropCondition: 'gt_50',
-        openDiameters: [...ALL_GORONG_OPEN_DIAMETERS],
+        statuses: [...GORONG_PLANT_STATUS_OPTIONS],
       },
     ],
     sortCategories: DEFAULT_SORT_CATEGORIES.map((s) => ({ ...s })),
@@ -337,17 +329,17 @@ export function sanitizeGorongPrioritySettings(raw: unknown): GorongPrioritySett
       found.dropCondition === 'all' || found.dropCondition === 'lte_50' || found.dropCondition === 'gt_50'
         ? found.dropCondition
         : defaults.priorities[idx].dropCondition;
-    const validDiaSet = new Set<GorongOpenDiameterKey>(ALL_GORONG_OPEN_DIAMETERS);
-    const openDiameters: GorongOpenDiameterKey[] = Array.isArray(found.openDiameters)
+    const statuses: string[] = Array.isArray(found.statuses)
       ? Array.from(
           new Set(
-            found.openDiameters
-              .map((d) => String(d).replace(/^d/i, '').trim() as GorongOpenDiameterKey)
-              .filter((d) => validDiaSet.has(d))
+            found.statuses
+              .filter((s): s is string => typeof s === 'string')
+              .map((s) => s.trim().toUpperCase())
+              .filter((s) => Boolean(s) && s !== '-')
           )
         )
-      : [...ALL_GORONG_OPEN_DIAMETERS];
-    return { priority: prio, activities, dropCondition: dropCond, openDiameters };
+      : [...GORONG_PLANT_STATUS_OPTIONS];
+    return { priority: prio, activities, dropCondition: dropCond, statuses };
   });
 
   const labelMap: Record<GorongSortCategoryKey, string> = {
@@ -392,28 +384,17 @@ function matchesDropCondition(pctDrop: number, condition: GorongDropCondition): 
   return pctDrop <= 50;
 }
 
-function matchesOpenDiameters(
-  input: ComputeGorongPrioritasInput,
-  openDiameters?: GorongOpenDiameterKey[]
+function matchesPlantStatuses(
+  statusTanaman?: string | null,
+  selectedStatuses?: string[]
 ): boolean {
-  const hasAnyStatusInfo =
-    input.statusD40 !== undefined ||
-    input.statusD60 !== undefined ||
-    input.statusD80 !== undefined ||
-    input.statusD100 !== undefined;
-  if (!hasAnyStatusInfo) return true;
+  if (selectedStatuses === undefined) return true;
+  if (selectedStatuses.length === 0) return false;
 
-  const selected = openDiameters === undefined ? ALL_GORONG_OPEN_DIAMETERS : openDiameters;
-  if (selected.length === 0) return false;
+  const st = String(statusTanaman || '').trim().toUpperCase();
+  if (!st || st === '-') return false;
 
-  const diaStatusMap: Record<GorongOpenDiameterKey, string> = {
-    '40': String(input.statusD40 || '').trim().toLowerCase(),
-    '60': String(input.statusD60 || '').trim().toLowerCase(),
-    '80': String(input.statusD80 || '').trim().toLowerCase(),
-    '100': String(input.statusD100 || '').trim().toLowerCase(),
-  };
-
-  return selected.some((dk) => diaStatusMap[dk] === 'open');
+  return selectedStatuses.some((sel) => sel.trim().toUpperCase() === st);
 }
 
 /**
@@ -441,7 +422,7 @@ export function computeGorongPrioritasWithSettings(
   if (rawAkt && rawAkt !== '-') {
     for (const rule of settings.priorities) {
       if (!matchesDropCondition(pctDrop, rule.dropCondition)) continue;
-      if (!matchesOpenDiameters(input, rule.openDiameters)) continue;
+      if (!matchesPlantStatuses(input.statusTanaman, rule.statuses)) continue;
       const isMatch = rule.activities.some((act) => {
         const cleanRuleAct = act.trim();
         if (!cleanRuleAct) return false;
@@ -461,7 +442,7 @@ export function computeGorongPrioritasWithSettings(
   if (st === 'FC' || st.endsWith('FC') || st === 'ST' || st.endsWith('ST')) {
     const fallbackPrio = computeGorongPrioritas(input);
     const matchingRule = settings.priorities.find((r) => r.priority === fallbackPrio);
-    if (!matchingRule || matchesOpenDiameters(input, matchingRule.openDiameters)) {
+    if (!matchingRule || matchesPlantStatuses(input.statusTanaman, matchingRule.statuses)) {
       return fallbackPrio;
     }
   }
