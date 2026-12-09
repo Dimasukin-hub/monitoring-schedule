@@ -101,8 +101,9 @@ export async function GET(request: NextRequest) {
       if (m.strucPlant) wilMap.set(m.lokasi.trim().toUpperCase(), m.strucPlant.trim().toUpperCase());
     }
 
-    // Map Master Data Order
+    // Map Master Data Order & tanggal order paling awal per lokasi
     const masterOrderMap = new Map<string, { d40: number; d60: number; d80: number; d100: number }>();
+    const masterOrderDateMap = new Map<string, Date>();
     for (const o of allMasterDataOrder) {
       const k = (o.lokasi || '').trim().toUpperCase();
       if (!masterOrderMap.has(k)) masterOrderMap.set(k, { d40: 0, d60: 0, d80: 0, d100: 0 });
@@ -111,6 +112,13 @@ export async function GET(request: NextRequest) {
       ent.d60 += o.diameter60 || 0;
       ent.d80 += o.diameter80 || 0;
       ent.d100 += o.diameter100 || 0;
+      if (o.tanggal) {
+        const dt = new Date(o.tanggal);
+        if (!isNaN(dt.getTime())) {
+          const prev = masterOrderDateMap.get(k);
+          if (!prev || dt < prev) masterOrderDateMap.set(k, dt);
+        }
+      }
     }
 
     // Map Master Data Drop
@@ -508,7 +516,8 @@ export async function GET(request: NextRequest) {
       row: (typeof dbLokasiOrder)[number],
       tData?: { orders: any[]; drops: any[]; manuals: any[] }
     ): number => {
-      const ordDt = parseDateSafe(row.tanggalOrder);
+      const lokKey = row.lokasi.trim().toUpperCase();
+      const ordDt = parseDateSafe(row.tanggalOrder) || masterOrderDateMap.get(lokKey) || null;
       if (ordDt) return ordDt.getFullYear();
       const drop40Dt = parseDateSafe((row as any).tglDropD40);
       if (drop40Dt) return drop40Dt.getFullYear();
@@ -679,8 +688,11 @@ export async function GET(request: NextRequest) {
         continue;
       }
       monthlyAllowedByLok.set(lok, true);
-      if (!row.tanggalOrder) continue;
-      const d = parseDateSafe(row.tanggalOrder);
+      const tData = trxByLok[lok] || { orders: [], drops: [], manuals: [] };
+      const d =
+        parseDateSafe(row.tanggalOrder) ||
+        masterOrderDateMap.get(lok) ||
+        (tData.orders[0]?.tanggal ? new Date(tData.orders[0].tanggal) : null);
       if (!d || isNaN(d.getTime()) || !isYearMatching(d.getFullYear())) continue;
 
       if (wilayah && wilayah !== 'ALL') {
@@ -692,7 +704,6 @@ export async function GET(request: NextRequest) {
       const mIdx = d.getMonth();
       if (mIdx < 0 || mIdx >= 12) continue;
 
-      const tData = trxByLok[lok] || { orders: [], drops: [], manuals: [] };
       const ordM = masterOrderMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
       const drpM = masterDropMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
       const manM = masterManualMap.get(lok) || { d40: 0, d60: 0, d80: 0, d100: 0 };
