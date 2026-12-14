@@ -33,6 +33,7 @@ export const VALID_USER_ROLES = [
   'user_fe',
   'user_wilayah',
   'user_planting',
+  'senior_manager',
   'kepala_bagian_fe',
   'manajer_fe',
   'manajer_fm',
@@ -79,6 +80,7 @@ export const PORTAL_MENUS: Record<PortalKey, PortalMenuOption[]> = {
     { id: 'monitor_sulam', label: 'Monitoring Sulam' },
     { id: 'form_input', label: 'Form Input' },
     { id: 'approval_order', label: 'Approval Order' },
+    { id: 'planting_monitoring', label: 'Planting Monitoring' },
     { id: 'master_data', label: 'Master Data' },
     { id: 'user_management', label: 'Manajemen User' },
   ],
@@ -206,20 +208,21 @@ export function getDefaultMenusForRole(role: string | null | undefined, portal: 
   }
 
   // portal === 'sulam'
-  if (r === 'super_admin') {
+  if (r === 'super_admin' || r === 'admin') {
     return [
       'monitor_sulam',
       'form_input',
       'approval_order',
+      'planting_monitoring',
       'master_data',
       'user_management',
     ];
   }
-  if (['kasbun_wil', 'ka_div_wil', 'ka_bag_planting_pg', 'manager_pm'].includes(r)) {
-    return ['monitor_sulam', 'form_input', 'approval_order'];
+  if (['kasbun_wil', 'kepala_wilayah', 'ka_bag_planting_pg', 'manajer_fe'].includes(r)) {
+    return ['monitor_sulam', 'form_input', 'approval_order', 'planting_monitoring'];
   }
   if (r === 'user_wilayah' || r === 'user' || r === 'user_planting') {
-    return ['form_input'];
+    return ['form_input', 'planting_monitoring'];
   }
   return [];
 }

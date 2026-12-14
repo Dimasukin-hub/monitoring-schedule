@@ -383,7 +383,10 @@ export const SULAM_ROUTES = {
   // Menu 3: Approval Order
   approvalOrder: '/sulam/approval-order',
 
-  // Menu 4: Master Data
+  // Menu 4: Planting Monitoring
+  plantingMonitoring: '/sulam/planting-monitoring',
+
+  // Menu 5: Master Data
   masterStatusLokasi: '/sulam/master-data/master-status-lokasi',
   masterOrder: '/sulam/master-data/master-data-order-sulam',
   masterDrop: '/sulam/master-data/master-data-drop-bibit',
@@ -410,6 +413,8 @@ export function getSulamRoute(activeTab: string, subTab?: string): string {
       return SULAM_ROUTES.formReal;
     case 'approval_order':
       return SULAM_ROUTES.approvalOrder;
+    case 'planting_monitoring':
+      return SULAM_ROUTES.plantingMonitoring;
     case 'master_data':
     case 'master_data_sulam':
       if (subTab === 'master_order') return SULAM_ROUTES.masterOrder;
