@@ -42,6 +42,7 @@ interface LandSlotState {
   status: string;
   bulanTanam: string;
   rencBkrDate: string; // Formatted DD/MM/YYYY
+  rencanaBero: string;
 }
 
 const DEFAULT_WILAYAHS = ['W01', 'W02', 'W03', 'W04', 'W05', 'W06', 'W07'];
@@ -70,6 +71,7 @@ function createEmptyLandSlot(): LandSlotState {
     status: '',
     bulanTanam: '',
     rencBkrDate: '',
+    rencanaBero: '',
   };
 }
 
@@ -375,6 +377,7 @@ export default function AddLandModal({
       status: string;
       bulanTanam: string;
       rencBkr: string | null;
+      rencanaBero: number | null;
     }> = [];
 
     for (let i = 0; i < slots.length; i++) {
@@ -409,6 +412,13 @@ export default function AddLandModal({
           ? s.rencBkrDate.trim()
           : null;
 
+      const trimmedBero = s.rencanaBero.trim();
+      const parsedBero = trimmedBero !== '' ? Number(trimmedBero) : null;
+      if (parsedBero !== null && (isNaN(parsedBero) || parsedBero < 0)) {
+        setErrorMessage(`${prefix}Rencana Bero harus berupa angka yang valid.`);
+        return;
+      }
+
       payloadItems.push({
         lokasi: cleanLokasi,
         wilayah: s.wilayah ? s.wilayah.trim() : 'W01',
@@ -417,6 +427,7 @@ export default function AddLandModal({
         status: s.status ? s.status.trim() : 'NSBK',
         bulanTanam: s.bulanTanam,
         rencBkr: rencBkrFormatted,
+        rencanaBero: parsedBero !== null ? Math.trunc(parsedBero) : null,
       });
     }
 
@@ -708,6 +719,24 @@ export default function AddLandModal({
                       )}
                     </div>
                   </div>
+                </div>
+
+                {/* Row 5: Rencana Bero */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    Rencana Bero
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={slot.rencanaBero}
+                    onChange={(e) =>
+                      updateSlot(slot.id, {
+                        rencanaBero: e.target.value.replace(/[^\d]/g, ''),
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 h-[38px]"
+                  />
                 </div>
               </div>
             ))}

@@ -1,16 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { syncLokasiOrderDatabase } from '@/lib/gorongGorongSyncService';
-import { verifyAdminSession, verifySuperAdminOrAdminSession, parseRecordId } from '@/lib/masterDataApiHelper';
+import {
+  applyDynamicMasterStatusLokasiAges,
+  computeMonthsFromTodayWib,
+  resolveMaxForcingDate,
+  verifyAdminSession,
+  verifySuperAdminOrAdminSession,
+  parseRecordId,
+} from '@/lib/masterDataApiHelper';
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const singleLokasi = searchParams.get('lokasi')?.trim();
     if (singleLokasi) {
-      const record = await prisma.masterStatusLokasi.findUnique({
+      const rawRecord = await prisma.masterStatusLokasi.findUnique({
         where: { lokasi: singleLokasi },
       });
+      const record = rawRecord ? applyDynamicMasterStatusLokasiAges(rawRecord) : null;
 
       // Ambil transaksi DROP dan PASANG_MANUAL untuk lokasi ini
       const trxList = await prisma.transaksiGorongGorong.findMany({
@@ -214,7 +222,7 @@ export async function GET(request: NextRequest) {
         page,
         pageSize,
         totalPages: Math.ceil(total / pageSize),
-        records,
+        records: records.map((r) => applyDynamicMasterStatusLokasiAges(r)),
       },
     });
   } catch (error: any) {
@@ -273,6 +281,14 @@ export async function PATCH(request: NextRequest) {
       return isNaN(fallback.getTime()) ? null : fallback;
     };
 
+    const parsedTglRawat = toNullableUtcDate(body.tglRawat);
+    const parsedForcingStd = toNullableUtcDate(body.forcingStd);
+    const parsedForcingProd2026 = toNullableUtcDate(body.forcingProd2026);
+    const computedUmurRawat = computeMonthsFromTodayWib(parsedTglRawat) ?? toNullableInt(body.umurRawat);
+    const computedUmurFProd =
+      computeMonthsFromTodayWib(resolveMaxForcingDate(parsedForcingStd, parsedForcingProd2026)) ??
+      toNullableInt(body.umurFProd);
+
     // Kolom lokasi dikunci agar relasi ke tabel Order/Drop/Sulam tidak berubah
     const updated = await prisma.masterStatusLokasi.update({
       where: { id },
@@ -286,19 +302,19 @@ export async function PATCH(request: NextRequest) {
         bibit: toNullableText(body.bibit),
         kelas: toNullableText(body.kelas),
         jenis: toNullableText(body.jenis),
-        tglRawat: toNullableUtcDate(body.tglRawat),
+        tglRawat: parsedTglRawat,
         hari: toNullableInt(body.hari),
         bulan: toNullableInt(body.bulan),
-        umurRawat: toNullableInt(body.umurRawat),
+        umurRawat: computedUmurRawat,
         umurBulan: toNullableInt(body.umurBulan),
-        forcingStd: toNullableUtcDate(body.forcingStd),
-        forcingProd2026: toNullableUtcDate(body.forcingProd2026),
+        forcingStd: parsedForcingStd,
+        forcingProd2026: parsedForcingProd2026,
         forcing2027: toNullableUtcDate(body.forcing2027),
         ketForcing2027: toNullableText(body.ketForcing2027),
         fixForcing: toNullableUtcDate(body.fixForcing),
         forcingGabungan: toNullableUtcDate(body.forcingGabungan),
         umurFStd: toNullableInt(body.umurFStd),
-        umurFProd: toNullableInt(body.umurFProd),
+        umurFProd: computedUmurFProd,
       },
     });
 

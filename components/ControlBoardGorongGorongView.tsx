@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  Check,
   Activity,
 } from 'lucide-react';
 import {
@@ -159,6 +160,8 @@ export default function ControlBoardGorongGorongView() {
 
   // Filter & Search
   const [searchTerm, setSearchTerm] = useState('');
+  const [wilayahFilter, setWilayahFilter] = useState<string>('ALL');
+  const [isWilayahOpen, setIsWilayahOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'Match' | 'Check'>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 15;
@@ -169,6 +172,9 @@ export default function ControlBoardGorongGorongView() {
       const target = e.target as HTMLElement;
       if (!target.closest('.control-board-monthpicker-container')) {
         setIsMonthPickerOpen(false);
+      }
+      if (!target.closest('.control-board-wilayah-container')) {
+        setIsWilayahOpen(false);
       }
     };
     document.addEventListener('click', handleClickOutside);
@@ -253,8 +259,32 @@ export default function ControlBoardGorongGorongView() {
     });
   }, [dailyPemasangan, selectedDiameter, currentTargetPemasangan]);
 
+  const normalizeWilayahCode = (val?: string) => {
+    const clean = (val || '').trim().toUpperCase();
+    if (!clean || clean === '-') return '';
+    return clean;
+  };
+
+  const wilayahOptions = useMemo(() => {
+    const set = new Set(['AW01', 'AW02', 'AW03', 'AW04', 'AW05', 'AW06', 'AW07']);
+    tableData.forEach((row) => {
+      const w = normalizeWilayahCode(row.wilayah);
+      if (w) set.add(w);
+    });
+    return Array.from(set).sort();
+  }, [tableData]);
+
+  const wilayahFilteredTableData = useMemo(
+    () =>
+      tableData.filter((row) => {
+        if (wilayahFilter === 'ALL') return true;
+        return normalizeWilayahCode(row.wilayah) === wilayahFilter;
+      }),
+    [tableData, wilayahFilter]
+  );
+
   // Filter table data
-  const filteredTableData = tableData.filter((row) => {
+  const filteredTableData = wilayahFilteredTableData.filter((row) => {
     const matchSearch =
       !searchTerm ||
       row.lokasi.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -707,7 +737,7 @@ export default function ControlBoardGorongGorongView() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Status Filter */}
             <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl p-1 text-xs">
               <button
@@ -718,7 +748,7 @@ export default function ControlBoardGorongGorongView() {
                     : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
                 }`}
               >
-                Semua ({tableData.length})
+                Semua ({wilayahFilteredTableData.length})
               </button>
               <button
                 onClick={() => { setStatusFilter('Match'); setCurrentPage(1); }}
@@ -728,7 +758,7 @@ export default function ControlBoardGorongGorongView() {
                     : 'text-slate-500 hover:text-emerald-600'
                 }`}
               >
-                Match ({tableData.filter((r) => r.status === 'Match').length})
+                Match ({wilayahFilteredTableData.filter((r) => r.status === 'Match').length})
               </button>
               <button
                 onClick={() => { setStatusFilter('Check'); setCurrentPage(1); }}
@@ -738,8 +768,67 @@ export default function ControlBoardGorongGorongView() {
                     : 'text-slate-500 hover:text-amber-600'
                 }`}
               >
-                Check ({tableData.filter((r) => r.status === 'Check').length})
+                Check ({wilayahFilteredTableData.filter((r) => r.status === 'Check').length})
               </button>
+            </div>
+
+            {/* Wilayah Filter Dropdown */}
+            <div className="relative control-board-wilayah-container">
+              <button
+                type="button"
+                onClick={() => setIsWilayahOpen((prev) => !prev)}
+                className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600 focus:outline-hidden focus:ring-2 focus:ring-blue-500/40 cursor-pointer transition-colors min-w-[138px]"
+              >
+                <span className="inline-flex items-center gap-1.5 leading-none">
+                  <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>{wilayahFilter === 'ALL' ? 'Semua Wilayah' : wilayahFilter}</span>
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${
+                    isWilayahOpen ? 'rotate-180 text-blue-500' : ''
+                  }`}
+                />
+              </button>
+
+              {isWilayahOpen && (
+                <div className="absolute left-0 sm:right-0 sm:left-auto top-full mt-1.5 w-44 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg py-1 z-30 max-h-60 overflow-y-auto">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWilayahFilter('ALL');
+                      setCurrentPage(1);
+                      setIsWilayahOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors cursor-pointer ${
+                      wilayahFilter === 'ALL'
+                        ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-bold'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60'
+                    }`}
+                  >
+                    <span>Semua Wilayah</span>
+                    {wilayahFilter === 'ALL' && <Check className="w-3.5 h-3.5 shrink-0" />}
+                  </button>
+                  {wilayahOptions.map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => {
+                        setWilayahFilter(w);
+                        setCurrentPage(1);
+                        setIsWilayahOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors cursor-pointer ${
+                        wilayahFilter === w
+                          ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-bold'
+                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60'
+                      }`}
+                    >
+                      <span>{w}</span>
+                      {wilayahFilter === w && <Check className="w-3.5 h-3.5 shrink-0" />}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Search Input */}
