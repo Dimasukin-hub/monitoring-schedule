@@ -679,9 +679,59 @@ model FormTiketOrderSulam {
   syncedToMasterOrder           Boolean   @default(false)
   itemsJson                     String?   @db.Text
   masterOrderIdsJson            String?   @db.Text
+  exceptionLetterId             Int?
+  exceptionLetterNo             String?
   catatan                       String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+
+  @@index([lokasi])
+  @@index([wilayah])
+  @@index([status])
+  @@index([createdAt])
+  @@index([exceptionLetterId])
+}
+
+model FormExceptionLetterSulam {
+  id                          Int       @id @default(autoincrement())
+  nomorEl                     String    @unique // EL-YYYYMM-XXXX
+  noSurat                     String?   // Field "No :" pada form F/QAP/03.02
+  tanggal                     DateTime  @default(now())
+  verifikasiCcp               Boolean   @default(false)
+  ketidaksesuaianProses       Boolean   @default(true)
+  lokasi                      String
+  wilayah                     String?
+  prosesAktivitas             String?   @default("Sulam")
+  jenisKetidaksesuaian        String?   @db.Text
+  alasanDigunakan             String?   @db.Text
+  quantityText                String?   @db.Text
+  eksepsiKaliKe               Int?      @default(1)
+  catatan                     String?   @db.Text
+  itemsJson                   String?   @db.Text
+  status                      String    @default("DIAJUKAN")
+  pemohonName                 String?
+  pemohonRole                 String?
+  kaWilApprovedByName         String?
+  kaWilApprovedAt             DateTime?
+  kaBagApprovedByName         String?
+  kaBagApprovedAt             DateTime?
+  managerFmApprovedByName     String?
+  managerFmApprovedAt         DateTime?
+  snManagerApprovedByName     String?
+  snManagerApprovedAt         DateTime?
+  approvedByName              String?
+  approvedAt                  DateTime?
+  rejectedByName              String?
+  rejectedByRole              String?
+  rejectedAt                  DateTime?
+  rejectReason                String?
+  revisionNote                String?
+  revisionByName              String?
+  revisionByRole              String?
+  revisionTargetRole          String?
+  revisionAt                  DateTime?
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
 
   @@index([lokasi])
   @@index([wilayah])

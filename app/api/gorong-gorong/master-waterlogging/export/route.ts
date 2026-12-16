@@ -1,31 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import ExcelJS from 'exceljs';
+import { buildWaterloggingWhere } from '@/lib/waterloggingFilter';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const search = searchParams.get('search')?.trim().toUpperCase();
-    const wilayah = searchParams.get('wilayah');
-
-    const where: any = {};
-    if (search) {
-      where.OR = [
-        { lokasi: { contains: search, mode: 'insensitive' } },
-        { dsmbkPlot: { contains: search, mode: 'insensitive' } },
-        { dsmPlot: { contains: search, mode: 'insensitive' } },
-      ];
-    }
-    if (wilayah && wilayah !== 'ALL') {
-      const wList = wilayah.split(',').map((w) => w.trim()).filter(Boolean);
-      if (wList.length === 1) {
-        where.wilayah = { contains: wList[0], mode: 'insensitive' };
-      } else if (wList.length > 1) {
-        where.OR = wList.map((w) => ({ wilayah: { contains: w, mode: 'insensitive' } }));
-      }
-    }
+    const where = buildWaterloggingWhere(searchParams);
 
     const records = await prisma.masterWaterlogging.findMany({
       where,

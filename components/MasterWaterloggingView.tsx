@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  Calendar,
   XCircle,
   Waves,
   RefreshCw,
@@ -21,6 +22,31 @@ import {
 import DeleteConfirmationModal from '@/components/DeleteConfirmationModal';
 
 const WATERLOGGING_WILAYAH_LIST = Array.from({ length: 25 }, (_, i) => `AW${String(i + 1).padStart(2, '0')}`);
+const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+
+interface DsmMonthYearRange {
+  startYear: number;
+  startMonth: number; // 0..11
+  endYear: number;
+  endMonth: number; // 0..11
+}
+
+function serializeDsmRange(r: DsmMonthYearRange | null): string {
+  if (!r) return '';
+  const pad = (m: number) => String(m + 1).padStart(2, '0');
+  return `${r.startYear}-${pad(r.startMonth)}:${r.endYear}-${pad(r.endMonth)}`;
+}
+
+function formatDsmRangeLabel(r: DsmMonthYearRange | null, defaultLabel: string): string {
+  if (!r) return defaultLabel;
+  if (r.startYear === r.endYear) {
+    if (r.startMonth === r.endMonth) {
+      return `${MONTH_NAMES_SHORT[r.startMonth]} ${r.startYear}`;
+    }
+    return `${MONTH_NAMES_SHORT[r.startMonth]} – ${MONTH_NAMES_SHORT[r.endMonth]} ${r.startYear}`;
+  }
+  return `${MONTH_NAMES_SHORT[r.startMonth]} ${r.startYear} – ${MONTH_NAMES_SHORT[r.endMonth]} ${r.endYear}`;
+}
 
 let cachedWaterloggingList: any[] = [];
 let cachedTotalCount = 0;
@@ -37,6 +63,10 @@ export default function MasterWaterloggingView() {
   const [totalPages, setTotalPages] = useState<number>(cachedTotalPages);
 
   const [selectedWilayah, setSelectedWilayah] = useState<string[]>([]);
+  const [dsmBkRange, setDsmBkRange] = useState<DsmMonthYearRange | null>(null);
+  const [dsmBkPickerYear, setDsmBkPickerYear] = useState<number>(new Date().getFullYear());
+  const [dsmStRange, setDsmStRange] = useState<DsmMonthYearRange | null>(null);
+  const [dsmStPickerYear, setDsmStPickerYear] = useState<number>(new Date().getFullYear());
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(cachedWaterloggingList.length === 0);
 
@@ -68,7 +98,9 @@ export default function MasterWaterloggingView() {
   };
 
   // Custom Dropdown Open State
-  const [isWilayahDropdownOpen, setIsWilayahDropdownOpen] = useState<boolean>(false);
+  const [openFilterDropdown, setOpenFilterDropdown] = useState<
+    null | 'wilayah' | 'dsmBk' | 'dsmSt'
+  >(null);
 
   // Export & Upload Modal States
   const [isExporting, setIsExporting] = useState<boolean>(false);
@@ -82,8 +114,8 @@ export default function MasterWaterloggingView() {
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      if (!target.closest('.waterlogging-wilayah-dropdown')) {
-        setIsWilayahDropdownOpen(false);
+      if (!target.closest('.waterlogging-filter-dropdown')) {
+        setOpenFilterDropdown(null);
       }
     };
     document.addEventListener('click', handleClickOutside);
@@ -107,6 +139,10 @@ export default function MasterWaterloggingView() {
         pageSize: String(pageSize),
       });
       if (selectedWilayah.length > 0) params.set('wilayah', selectedWilayah.join(','));
+      const bkStr = serializeDsmRange(dsmBkRange);
+      const stStr = serializeDsmRange(dsmStRange);
+      if (bkStr) params.set('dsmBkRange', bkStr);
+      if (stStr) params.set('dsmStRange', stStr);
       if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
 
       const res = await fetch(`/api/gorong-gorong/master-waterlogging?${params.toString()}`);
@@ -128,7 +164,7 @@ export default function MasterWaterloggingView() {
 
   useEffect(() => {
     loadData(page, dataList.length === 0);
-  }, [page, selectedWilayah, debouncedSearch]);
+  }, [page, selectedWilayah, dsmBkRange, dsmStRange, debouncedSearch]);
 
   // Real-time synchronization: dengarkan transaksi form input & pembaruan master data
   useEffect(() => {
@@ -141,13 +177,17 @@ export default function MasterWaterloggingView() {
       window.removeEventListener('gorong_gorong_updated', handleSync);
       window.removeEventListener('master_data_updated', handleSync);
     };
-  }, [page, selectedWilayah, debouncedSearch]);
+  }, [page, selectedWilayah, dsmBkRange, dsmStRange, debouncedSearch]);
 
   const handleExportExcel = async () => {
     try {
       setIsExporting(true);
       const params = new URLSearchParams();
       if (selectedWilayah.length > 0) params.set('wilayah', selectedWilayah.join(','));
+      const bkStr = serializeDsmRange(dsmBkRange);
+      const stStr = serializeDsmRange(dsmStRange);
+      if (bkStr) params.set('dsmBkRange', bkStr);
+      if (stStr) params.set('dsmStRange', stStr);
       if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
 
       const res = await fetch(`/api/gorong-gorong/master-waterlogging/export?${params.toString()}`);
@@ -299,12 +339,155 @@ export default function MasterWaterloggingView() {
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {[
+              {
+                key: 'dsmBk' as const,
+                title: 'Bulan dan Tahun DSM BK',
+                range: dsmBkRange,
+                setRange: setDsmBkRange,
+                pickerYear: dsmBkPickerYear,
+                setPickerYear: setDsmBkPickerYear,
+              },
+              {
+                key: 'dsmSt' as const,
+                title: 'Bulan dan Tahun DSM ST',
+                range: dsmStRange,
+                setRange: setDsmStRange,
+                pickerYear: dsmStPickerYear,
+                setPickerYear: setDsmStPickerYear,
+              },
+            ].map((cfg) => {
+              const isOpen = openFilterDropdown === cfg.key;
+              return (
+                <div key={cfg.key} className="relative waterlogging-filter-dropdown">
+                  <button
+                    type="button"
+                    onClick={() => setOpenFilterDropdown(isOpen ? null : cfg.key)}
+                    className={`flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors shadow-2xs ${
+                      cfg.range
+                        ? 'bg-orange-50/70 dark:bg-orange-950/40 border-[#F58220] text-[#F58220] font-bold'
+                        : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                      <span>{formatDsmRangeLabel(cfg.range, cfg.title)}</span>
+                    </div>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180' : 'rotate-0'
+                      }`}
+                    />
+                  </button>
+
+                  {isOpen && (
+                    <div className="absolute right-0 top-full mt-1.5 w-72 p-3.5 rounded-2xl bg-[#1e2330] text-white border border-slate-700/80 shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-100">
+                      <div className="flex items-center justify-between px-2 mb-2">
+                        <button
+                          type="button"
+                          onClick={() => cfg.setPickerYear((y) => y - 1)}
+                          className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <span className="text-sm font-bold tracking-tight text-white">{cfg.pickerYear}</span>
+                        <button
+                          type="button"
+                          onClick={() => cfg.setPickerYear((y) => y + 1)}
+                          className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1.5 my-2">
+                        {MONTH_NAMES_SHORT.map((mName, mIdx) => {
+                          const curKey = cfg.pickerYear * 12 + mIdx;
+                          const sKey = cfg.range ? cfg.range.startYear * 12 + cfg.range.startMonth : -1;
+                          const eKey = cfg.range ? cfg.range.endYear * 12 + cfg.range.endMonth : -1;
+                          const isEndpoint = Boolean(cfg.range && (curKey === sKey || curKey === eKey));
+                          const inRange = Boolean(cfg.range && curKey >= sKey && curKey <= eKey);
+
+                          let btnClass = 'text-slate-300 hover:bg-slate-800/80 hover:text-white';
+                          if (isEndpoint) {
+                            btnClass = 'bg-[#F58220] text-white font-black shadow-xs';
+                          } else if (inRange) {
+                            btnClass = 'bg-[#F58220]/30 text-orange-300 font-bold';
+                          }
+
+                          return (
+                            <button
+                              key={mName}
+                              type="button"
+                              onClick={() => {
+                                if (
+                                  !cfg.range ||
+                                  cfg.range.startYear !== cfg.range.endYear ||
+                                  cfg.range.startMonth !== cfg.range.endMonth
+                                ) {
+                                  cfg.setRange({
+                                    startYear: cfg.pickerYear,
+                                    startMonth: mIdx,
+                                    endYear: cfg.pickerYear,
+                                    endMonth: mIdx,
+                                  });
+                                } else {
+                                  const firstKey = cfg.range.startYear * 12 + cfg.range.startMonth;
+                                  const clickedKey = cfg.pickerYear * 12 + mIdx;
+                                  const lo = Math.min(firstKey, clickedKey);
+                                  const hi = Math.max(firstKey, clickedKey);
+                                  cfg.setRange({
+                                    startYear: Math.floor(lo / 12),
+                                    startMonth: lo % 12,
+                                    endYear: Math.floor(hi / 12),
+                                    endMonth: hi % 12,
+                                  });
+                                }
+                                setPage(1);
+                              }}
+                              className={`py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${btnClass}`}
+                            >
+                              {mName}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-700/60 flex items-center justify-between text-xs">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            cfg.setRange(null);
+                            setOpenFilterDropdown(null);
+                            setPage(1);
+                          }}
+                          className="text-rose-400 hover:text-rose-300 font-semibold cursor-pointer"
+                        >
+                          Reset Filter
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenFilterDropdown(null);
+                            setPage(1);
+                          }}
+                          className="px-3 py-1 rounded-lg bg-[#F58220] hover:bg-[#d96e14] text-white font-bold cursor-pointer"
+                        >
+                          Terapkan
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
             {/* Custom Dropdown Filter Wilayah */}
-            <div className="relative waterlogging-wilayah-dropdown">
+            <div className="relative waterlogging-filter-dropdown">
               <button
                 type="button"
-                onClick={() => setIsWilayahDropdownOpen((prev) => !prev)}
+                onClick={() => setOpenFilterDropdown(openFilterDropdown === 'wilayah' ? null : 'wilayah')}
                 className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer transition-colors shadow-2xs"
               >
                 <span>
@@ -316,12 +499,12 @@ export default function MasterWaterloggingView() {
                 </span>
                 <ChevronDown
                   className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${
-                    isWilayahDropdownOpen ? 'rotate-180' : 'rotate-0'
+                    openFilterDropdown === 'wilayah' ? 'rotate-180' : 'rotate-0'
                   }`}
                 />
               </button>
 
-              {isWilayahDropdownOpen && (
+              {openFilterDropdown === 'wilayah' && (
                 <div className="absolute right-0 top-full mt-1.5 w-40 max-h-64 overflow-y-auto py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl z-50 divide-y divide-slate-100 dark:divide-slate-800 animate-in fade-in zoom-in-95 duration-100">
                   <button
                     type="button"

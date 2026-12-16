@@ -3168,7 +3168,13 @@ export default function MonitorGorongGorongView() {
                   : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'
               }`}
             >
-              <span className="truncate max-w-[100px] sm:max-w-none">{selectedAktBk.length === 0 ? 'Akt. BK' : selectedAktBk[0]}</span>
+              <span className="truncate max-w-[100px] sm:max-w-none">
+                {selectedAktBk.length === 0
+                  ? 'Akt. BK'
+                  : selectedAktBk.length === 1
+                  ? selectedAktBk[0]
+                  : `${selectedAktBk.length} Akt. BK`}
+              </span>
               <ChevronDown
                 className={`w-3.5 h-3.5 text-slate-500 shrink-0 transition-transform duration-200 ${
                   isAktBkDropdownOpen ? 'rotate-180' : 'rotate-0'
@@ -3193,24 +3199,28 @@ export default function MonitorGorongGorongView() {
                   <span>Semua Akt. BK</span>
                   {selectedAktBk.length === 0 && <Check className="w-3.5 h-3.5 text-[#00873D] shrink-0 stroke-[2.5]" />}
                 </button>
-                {availableAktBkOptions.map((akt) => (
-                  <button
-                    key={akt}
-                    type="button"
-                    onClick={() => {
-                      setSelectedAktBk((prev) => (prev.includes(akt) ? [] : [akt]));
-                      setIsAktBkDropdownOpen(false);
-                    }}
-                    className={`w-full px-3 py-1.5 text-left text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors flex items-center justify-between ${
-                      selectedAktBk.includes(akt)
-                        ? 'text-[#00873D] font-bold bg-emerald-50/50 dark:bg-emerald-950/30'
-                        : 'text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    <span className="truncate">{akt}</span>
-                    {selectedAktBk.includes(akt) && <Check className="w-3.5 h-3.5 text-[#00873D] shrink-0 stroke-[2.5]" />}
-                  </button>
-                ))}
+                {availableAktBkOptions.map((akt) => {
+                  const checked = selectedAktBk.includes(akt);
+                  return (
+                    <button
+                      key={akt}
+                      type="button"
+                      onClick={() => {
+                        setSelectedAktBk((prev) =>
+                          prev.includes(akt) ? prev.filter((item) => item !== akt) : [...prev, akt]
+                        );
+                      }}
+                      className={`w-full px-3 py-1.5 text-left text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors flex items-center justify-between ${
+                        checked
+                          ? 'text-[#00873D] font-bold bg-emerald-50/50 dark:bg-emerald-950/30'
+                          : 'text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <span className="truncate">{akt}</span>
+                      {checked && <Check className="w-3.5 h-3.5 text-[#00873D] shrink-0 stroke-[2.5]" />}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
