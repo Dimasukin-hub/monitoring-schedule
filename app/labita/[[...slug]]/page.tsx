@@ -8,10 +8,10 @@ import {
   Lock,
   ShieldCheck,
   ArrowLeft,
-  Loader2,
   LayoutGrid,
 } from 'lucide-react';
 import Header from '@/components/Header';
+import PageLoadingScreen from '@/components/PageLoadingScreen';
 import KpiCards from '@/components/KpiCards';
 import {
   RencanaRealisasiSection,
@@ -296,14 +296,14 @@ export default function LabitaDashboardPage() {
   // Tampilan loading / pemeriksaan hak akses Portal Labita
   if (authLoading || !user || !canEnterLabita) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 text-emerald-600 animate-spin" />
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Memeriksa hak akses Portal Labita...
-          </span>
-        </div>
-      </div>
+      <PageLoadingScreen
+        portal="labita"
+        subtitle={
+          !authLoading && user && !canEnterLabita
+            ? 'Anda tidak memiliki akses Portal Labita. Mengalihkan'
+            : undefined
+        }
+      />
     );
   }
 

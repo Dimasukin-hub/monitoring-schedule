@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Header from '@/components/Header';
+import PageLoadingScreen from '@/components/PageLoadingScreen';
 import MonitorGorongGorongView from '@/components/MonitorGorongGorongView';
 import ControlBoardGorongGorongView from '@/components/ControlBoardGorongGorongView';
 import FormOrderGorongGorongView from '@/components/FormOrderGorongGorongView';
@@ -164,6 +165,10 @@ export default function GorongGorongPage() {
         return 'Portal Monitor Gorong-Gorong';
     }
   };
+
+  if (authLoading || !user) {
+    return <PageLoadingScreen portal="gorong_gorong" />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 selection:bg-blue-500/30 selection:text-blue-700 dark:selection:text-blue-200 transition-colors duration-200 w-full max-w-full overflow-x-clip">
