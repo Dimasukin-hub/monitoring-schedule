@@ -59,6 +59,8 @@ const MONTH_LIST = [
   { value: '08', label: 'Agustus' },
   { value: '09', label: 'September' },
   { value: '10', label: 'Oktober' },
+  { value: '11', label: 'November' },
+  { value: '12', label: 'Desember' },
 ];
 
 const WILAYAH_LIST = [

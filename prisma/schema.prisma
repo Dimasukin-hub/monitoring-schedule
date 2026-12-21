@@ -573,6 +573,7 @@ model ListSulam {
   sulamSaldo         Float     @default(0) // Saldo
   sulamPct           Float?    // %Sulam
   sulamLastDate      DateTime? // Last Sulam
+  tk                 Int?      // TK (Total Tenaga Kerja)
   jumlahBibitPerTk   Float?    // Jumlah Bibit/TK (hasilBtg / tenagaKerja)
 
   // 14-17. Spek & Keterangan
@@ -595,7 +596,6 @@ model MasterDataOrderSulam {
   tanggalOrder     DateTime? // 3. Tanggal Order
   jumlah             Int       @default(0) // 4. Jumlah
   rit                Float     @default(0) // 5. Rit
-  permintaanRealRit  Float     @default(0) // 6. Real Rit
   spekBibit          String?   // 7. Spek Bibit
   keteranganProses String?   // 7. Keterangan Proses
   keteranganMati   String?   // 8. Keterangan Mati
@@ -642,7 +642,6 @@ model MasterDataRealSulam {
   bibitOrdered String?   // Spek BB dari List Sulam
   stdRit       Int?      // Nilai CD dari MasterSpekBibitSulam
   ritPlanted   Int?      // CEILING(hasilBtg / stdRit)
-  sulamManual  Float     @default(0)
   keterangan   String?
   tanggalMasukSistem DateTime? @default(now()) // Tanggal Masuk Sistem
   namaPenginput String?  // Nama Penginput
