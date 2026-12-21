@@ -13,7 +13,6 @@ import {
   X,
   Check,
   Loader2,
-  Plus,
   Trash2,
   Undo2,
   Upload,
@@ -22,7 +21,6 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import TableDatePicker from '@/components/TableDatePicker';
-import AddPlantingTransactionModal from '@/components/AddPlantingTransactionModal';
 import { useAuth } from '@/components/AuthProvider';
 
 interface TransactionItem {
@@ -97,7 +95,6 @@ export default function InputRealTanamPetikView({
 
   const [loading, setLoading] = useState<boolean>(true);
   const [isExporting, setIsExporting] = useState<boolean>(false);
-  const [isAddTxModalOpen, setIsAddTxModalOpen] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   // Upload Excel Modal States
@@ -1207,17 +1204,6 @@ export default function InputRealTanamPetikView({
               Tabel Input Real Tanam &amp; Petik Nanas
             </span>
           </div>
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setIsAddTxModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs transition-all shadow-sm shadow-emerald-600/20 cursor-pointer"
-              title="Tambah Data Transaksi Baru"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Tambah Data</span>
-            </button>
-          )}
         </div>
 
         <div className="overflow-x-auto max-h-[68vh] overflow-y-auto">
@@ -2113,16 +2099,6 @@ export default function InputRealTanamPetikView({
           </div>
         </div>
       )}
-
-      {/* Modal Tambah Transaksi Harian */}
-      <AddPlantingTransactionModal
-        isOpen={isAddTxModalOpen}
-        onClose={() => setIsAddTxModalOpen(false)}
-        onSuccess={() => {
-          fetchData();
-          onDataChanged?.();
-        }}
-      />
 
       {/* Modal Konfirmasi Hapus Transaksi - Khusus Admin */}
       {isAdmin && txToDelete && (

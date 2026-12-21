@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { buildPlantingMonthOrConditions } from '@/lib/plantingTransactionFilter';
 import { syncPlantingToStokLahan, syncRawTransactionToPlanting, parseDateString } from '@/lib/tanamSyncService';
 
 export async function GET(request: Request) {
@@ -68,11 +69,10 @@ export async function GET(request: Request) {
     }
 
     if (monthList.length > 0) {
-      conditions.push({
-        OR: monthList.map((m) => ({
-          tanggal: { contains: `/${m.padStart(2, '0')}/2026` },
-        })),
-      });
+      const monthOr = buildPlantingMonthOrConditions(monthList);
+      if (monthOr.length > 0) {
+        conditions.push({ OR: monthOr });
+      }
     }
 
     const where = conditions.length > 0 ? { AND: conditions } : {};

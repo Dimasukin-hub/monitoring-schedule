@@ -566,6 +566,7 @@ export default function ControlBoardGorongGorongView() {
                       fill="#3b82f6"
                       radius={[6, 6, 0, 0]}
                       maxBarSize={45}
+                      isAnimationActive={false}
                     />
                   )}
                   {showPctKedatangan && (
@@ -579,6 +580,7 @@ export default function ControlBoardGorongGorongView() {
                       dot={{ r: isDenseKedatangan ? 2 : 3.5, fill: '#10b981', strokeWidth: 1.5, stroke: '#fff' }}
                       activeDot={{ r: 5 }}
                       label={!isDenseKedatangan ? renderCustomLineLabel : false}
+                      isAnimationActive={false}
                     />
                   )}
                 </ComposedChart>
@@ -695,6 +697,7 @@ export default function ControlBoardGorongGorongView() {
                       fill="#f59e0b"
                       radius={[6, 6, 0, 0]}
                       maxBarSize={45}
+                      isAnimationActive={false}
                     />
                   )}
                   {showPctPemasangan && (
@@ -708,6 +711,7 @@ export default function ControlBoardGorongGorongView() {
                       dot={{ r: isDensePemasangan ? 2 : 3.5, fill: '#8b5cf6', strokeWidth: 1.5, stroke: '#fff' }}
                       activeDot={{ r: 5 }}
                       label={!isDensePemasangan ? renderCustomLineLabel : false}
+                      isAnimationActive={false}
                     />
                   )}
                 </ComposedChart>

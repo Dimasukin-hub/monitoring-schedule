@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { buildPlantingMonthOrConditions } from '@/lib/plantingTransactionFilter';
 import ExcelJS from 'exceljs';
 
 export async function GET(request: NextRequest) {
@@ -61,10 +62,10 @@ export async function GET(request: NextRequest) {
     }
 
     if (monthList.length > 0) {
-      const monthOr = monthList.map((m) => ({
-        tanggal: { contains: `/${m}/`, mode: 'insensitive' },
-      }));
-      conditions.push({ OR: monthOr });
+      const monthOr = buildPlantingMonthOrConditions(monthList);
+      if (monthOr.length > 0) {
+        conditions.push({ OR: monthOr });
+      }
     }
 
     const where = conditions.length > 0 ? { AND: conditions } : {};
