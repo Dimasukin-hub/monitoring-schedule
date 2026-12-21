@@ -23,7 +23,6 @@ const LABITA_LABELS: Record<string, string> = {
   'planting:real_tanam_nanas': 'Planting - Real Tanam Nanas',
   'planting:input_real_tanam_petik': 'Planting - Input Real Tanam & Petik Nanas',
   'planting:proses_selesai_tanam': 'Planting - Proses Tanam & Selesai Tanam',
-  'planting:update': 'Planting - Update Tanam',
   user_management: 'Manajemen User Labita',
 };
 

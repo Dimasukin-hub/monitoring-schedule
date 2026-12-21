@@ -86,7 +86,6 @@ export const PLANTING_SUB_MENUS: SubMenuItem[] = [
   { id: 'real_tanam_nanas', label: 'Real Tanam Nanas' },
   { id: 'input_real_tanam_petik', label: 'Input Real Tanam & Petik Nanas' },
   { id: 'proses_selesai_tanam', label: 'Proses Tanam & Selesai Tanam' },
-  { id: 'update', label: 'Update' },
 ];
 
 export const ORDER_WILAYAH_SUB_MENUS: SubMenuItem[] = [
@@ -342,7 +341,7 @@ export default function Header({
     if (normalizedActiveTab === 'planting') {
       return {
         label: 'Sub Menu Planting',
-        items: PLANTING_SUB_MENUS.filter((item) => item.id !== 'update' || Boolean(user && canEditMenuAccess('labita', 'planting'))),
+        items: PLANTING_SUB_MENUS,
         activeId: plantingSubTab || 'real_tanam_nanas',
         getHref: (id) => getLabitaRoute('planting', id),
         onSelect: (id) => setPlantingSubTab?.(id),

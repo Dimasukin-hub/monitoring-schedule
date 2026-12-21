@@ -29,7 +29,6 @@ import RealTanamBibitDonutChart from '@/components/RealTanamBibitDonutChart';
 import SebaranBibitBulanChart from '@/components/SebaranBibitBulanChart';
 import ListLokasiSelesaiTanamTable from '@/components/ListLokasiSelesaiTanamTable';
 import ListLokasiProsesTanamTable from '@/components/ListLokasiProsesTanamTable';
-import QuickUpdateTanamView from '@/components/QuickUpdateTanamView';
 import InputRealTanamPetikView from '@/components/InputRealTanamPetikView';
 import UserManagementView from '@/components/UserManagementView';
 import { useAuth } from '@/components/AuthProvider';
@@ -132,16 +131,13 @@ export default function LabitaDashboardPage() {
     }
   }, [pathname, router, authLoading, user, canEnterLabita]);
 
-  // Guard tab manajemen user & update tanam sesuai izin menu
+  // Guard tab manajemen user sesuai izin menu
   useEffect(() => {
     if (activeTab === 'user_management' && !canUserMgmt) {
       const fallback = getDefaultPortalRoute(user, 'labita') || LABITA_ROUTES.executivePengolahan;
       router.replace(fallback);
     }
-    if (activeTab === 'planting' && plantingSubTab === 'update' && !canEditPlanting) {
-      router.replace(LABITA_ROUTES.plantingRealTanam);
-    }
-  }, [canUserMgmt, canEditPlanting, user, activeTab, plantingSubTab, router]);
+  }, [canUserMgmt, user, activeTab, router]);
 
   // Dukung tombol Back / Forward browser tanpa reload
   useEffect(() => {
@@ -479,13 +475,6 @@ export default function LabitaDashboardPage() {
               onSelectLand={(loc) => setSelectedLandId(loc)}
             />
           </div>
-
-          {/* 3.4 SUB MENU: UPDATE TANAM (Khusus Level Edit) */}
-          {canEditPlanting && (
-            <div className={plantingSubTab === 'update' ? 'space-y-8' : 'hidden'}>
-              <QuickUpdateTanamView isAdmin={canEditPlanting} onDataChanged={handleSilentDataChanged} />
-            </div>
-          )}
         </div>
         )}
 

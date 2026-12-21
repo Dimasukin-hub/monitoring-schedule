@@ -203,7 +203,6 @@ export const LABITA_ROUTES = {
   plantingRealTanam: '/labita/planting/real-tanam-nanas',
   plantingInputPetik: '/labita/planting/input-real-tanam-dan-petik-nanas',
   plantingProsesSelesai: '/labita/planting/proses-tanam-dan-selesai-tanam',
-  plantingUpdate: '/labita/planting/update',
 
   // Menu 4: Manajemen User
   userManagement: '/labita/manajemen-user',
@@ -220,7 +219,6 @@ export function getLabitaRoute(activeTab: string, subTab?: string): string {
     case 'planting':
       if (subTab === 'input_real_tanam_petik') return LABITA_ROUTES.plantingInputPetik;
       if (subTab === 'proses_selesai_tanam') return LABITA_ROUTES.plantingProsesSelesai;
-      if (subTab === 'update') return LABITA_ROUTES.plantingUpdate;
       return LABITA_ROUTES.plantingRealTanam;
     case 'user_management':
       return LABITA_ROUTES.userManagement;
@@ -343,8 +341,8 @@ export function parseLabitaPathname(pathname: string) {
       activeTab: 'planting',
       executiveSubTab: 'pengolahan_lahan',
       pengolahanSubTab: 'list_stok_lahan',
-      plantingSubTab: 'update',
-      redirectTo: null,
+      plantingSubTab: 'real_tanam_nanas',
+      redirectTo: LABITA_ROUTES.plantingRealTanam,
     };
   }
 
