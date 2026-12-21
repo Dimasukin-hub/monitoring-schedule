@@ -35,13 +35,21 @@ const MONTH_NORM_MAP: Record<string, string> = {
   okt: 'Okt', oct: 'Okt', nov: 'Nov', des: 'Des', dec: 'Des',
 };
 
+const NUM_MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
 function extractMonthKey(dateStr: string | null | undefined): string | null {
   if (!dateStr || dateStr === '-') return null;
-  const parts = dateStr.trim().split('-');
+  const parts = dateStr.trim().split(/[-/]/);
   if (parts.length === 3) {
-    const rawM = parts[1].toLowerCase().slice(0, 3);
-    const m = MONTH_NORM_MAP[rawM] || parts[1];
-    let y = parts[2];
+    const isIso = parts[0].length === 4;
+    const rawMonthPart = parts[1].trim();
+    const numM = parseInt(rawMonthPart, 10);
+    const rawM = rawMonthPart.toLowerCase().slice(0, 3);
+    const m =
+      !isNaN(numM) && numM >= 1 && numM <= 12
+        ? NUM_MONTH_LABELS[numM - 1]
+        : MONTH_NORM_MAP[rawM] || rawMonthPart;
+    let y = isIso ? parts[0] : parts[2];
     if (y.length === 4) y = y.slice(-2);
     return `${m}-${y}`;
   }

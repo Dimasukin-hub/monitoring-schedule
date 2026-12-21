@@ -405,20 +405,26 @@ export default function LabitaDashboardPage() {
 
             {/* SEBARAN BIBIT / BULAN (KIRI) & TABEL REAL TANAM KEMARIN (KANAN) */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-stretch">
-              <SebaranBibitBulanChart />
-              <RealTanamKemarinTable />
+              <SebaranBibitBulanChart data={chartsData?.sebaranBibitBulan} />
+              <RealTanamKemarinTable data={chartsData?.realTanamKemarin} />
             </div>
 
             {/* KOMPOSISI REALISASI BIBIT TANAM & BENCHMARK HARIAN */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-              <RealTanamBibitDonutChart />
-              <TanamBenchmarkChart />
+              <RealTanamBibitDonutChart data={chartsData?.realTanamBibitDonut} />
+              <TanamBenchmarkChart data={chartsData?.tanamBenchmark} />
             </div>
 
             {/* LIST LOKASI PROSES TANAM & SELESAI TANAM */}
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-              <ListLokasiProsesTanamTable />
-              <ListLokasiSelesaiTanamTable />
+              <ListLokasiProsesTanamTable
+                data={chartsData?.listLokasiProsesTanam}
+                onSelectLand={(loc) => setSelectedLandId(loc)}
+              />
+              <ListLokasiSelesaiTanamTable
+                data={chartsData?.listLokasiSelesaiTanam}
+                onSelectLand={(loc) => setSelectedLandId(loc)}
+              />
             </div>
           </div>
         </div>
@@ -463,7 +469,7 @@ export default function LabitaDashboardPage() {
 
           {/* 3.2 SUB MENU: INPUT REAL TANAM & PETIK NANAS */}
           <div className={plantingSubTab === 'input_real_tanam_petik' ? 'space-y-8' : 'hidden'}>
-            <InputRealTanamPetikView isAdmin={canEditPlanting} />
+            <InputRealTanamPetikView isAdmin={canEditPlanting} onDataChanged={handleSilentDataChanged} />
           </div>
 
           {/* 3.3 SUB MENU: PROSES TANAM & SELESAI TANAM */}

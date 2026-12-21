@@ -5,6 +5,7 @@ export const revalidate = 0;
 
 import { prisma } from '@/lib/prisma';
 import { getLandStokCategory } from '@/lib/landClassification';
+import { extractPlantingRecordYmd } from '@/lib/plantingTransactionFilter';
 import { getDbStageStockSummary } from '@/lib/stageStockDb';
 
 export async function GET(request: Request) {
@@ -163,18 +164,14 @@ export async function GET(request: Request) {
 
     const overallProgress = totalLuasNetto > 0 ? (totalRealisasiHa / totalLuasNetto) * 100 : 0;
 
-    // 1. Realisasi Tanam Summary (Jan - Sep 2026) terhubung langsung dengan Real Tanam Nanas (PlantingDetail)
+    // 1. Realisasi Tanam Summary terhubung langsung dengan Real Tanam Nanas (PlantingDetail)
     const currentYear = stokYear || 2026;
-    const isYear2026 = currentYear === 2026;
-    const currentMonthIdx = isYear2026 ? 10 : (new Date().getMonth() + 1); // 10 untuk Oktober
 
     const monthlyTanam = await prisma.monthlySummary.findMany({
       where: { category: 'Tanam', year: currentYear },
       orderBy: [{ monthIndex: 'asc' }],
     });
 
-    const targetMonthData = monthlyTanam.find((m) => m.monthIndex === currentMonthIdx);
-    const targetBulanHa = targetMonthData?.rencana || targetMonthData?.realisasi || 130.0;
     const fullYearRcnTanamHa = monthlyTanam.reduce((sum, m) => sum + (m.rencana || 0), 0) || 1410.0;
     const targetYearHa = 1399.54;
 
@@ -188,60 +185,60 @@ export async function GET(request: Request) {
     const MONTH_DISPLAY_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
     const monthlyPlantingRealMap: Record<number, number> = {};
-    for (let i = 1; i <= 12; i++) monthlyPlantingRealMap[i] = 0;
+    const monthlyMaxDayMap: Record<number, number> = {};
+    for (let i = 1; i <= 12; i++) {
+      monthlyPlantingRealMap[i] = 0;
+      monthlyMaxDayMap[i] = 0;
+    }
 
-    let mtdRealHa = 0;
-    let maxDayFound = 0;
+    let latestMonthWithData = 0;
 
     allPlantingRecords.forEach((rec) => {
       if (rec.aktivitas && rec.aktivitas.toLowerCase().includes('petik')) return;
 
-      let d = 0, m = 0, y = currentYear;
-      if (rec.tanggal) {
-        const parts = rec.tanggal.split('/');
-        if (parts.length === 3) {
-          d = parseInt(parts[0], 10);
-          m = parseInt(parts[1], 10);
-          y = parseInt(parts[2], 10);
+      const ymd = extractPlantingRecordYmd(rec);
+      if (!ymd) return;
+
+      if (ymd.year === currentYear && ymd.month >= 1 && ymd.month <= 12) {
+        const rowVol =
+          rec.total ||
+          (rec.besar || 0) + (rec.sedang || 0) + (rec.kecil || 0) + (rec.extraKecil || 0) + (rec.standar || 0);
+        monthlyPlantingRealMap[ymd.month] += rowVol;
+        if (ymd.day > monthlyMaxDayMap[ymd.month]) {
+          monthlyMaxDayMap[ymd.month] = ymd.day;
         }
-      } else if (rec.tanggalDate) {
-        const dt = new Date(rec.tanggalDate);
-        d = dt.getDate();
-        m = dt.getMonth() + 1;
-        y = dt.getFullYear();
-      }
-
-      if (y === currentYear && m >= 1 && m <= 12) {
-        const rowVol = rec.total || ((rec.besar || 0) + (rec.sedang || 0) + (rec.kecil || 0) + (rec.extraKecil || 0) + (rec.standar || 0));
-        monthlyPlantingRealMap[m] += rowVol;
-
-        if (m === currentMonthIdx) {
-          mtdRealHa += rowVol;
-          if (d > maxDayFound) maxDayFound = d;
+        if (ymd.month > latestMonthWithData) {
+          latestMonthWithData = ymd.month;
         }
       }
     });
 
-    if (mtdRealHa === 0) {
-      mtdRealHa = 51.15;
-    }
-    if (maxDayFound === 0) {
-      maxDayFound = 13;
-    }
+    // Bulan terbaru dari data Input Real Tanam & Petik Nanas (fallback ke bulan kalender jika tahun tsb belum ada data)
+    const currentMonthIdx = latestMonthWithData > 0 ? latestMonthWithData : (new Date().getMonth() + 1);
+    const targetMonthData = monthlyTanam.find((m) => m.monthIndex === currentMonthIdx);
+    const targetBulanHa = targetMonthData?.rencana || targetMonthData?.realisasi || 130.0;
 
-    // Realisasi Jan - Sep 2026 dari Real Tanam Nanas
-    let janSepRealHa = 0;
-    for (let i = 1; i <= 9; i++) {
-      janSepRealHa += monthlyPlantingRealMap[i];
+    const mtdRealHa = Math.round((monthlyPlantingRealMap[currentMonthIdx] || 0) * 100) / 100;
+    const maxDayFound = monthlyMaxDayMap[currentMonthIdx] || new Date().getDate();
+
+    // Total Realisasi seluruh bulan yang ada datanya di tahun target (Januari s/d Desember)
+    let allMonthsRealHa = 0;
+    for (let i = 1; i <= 12; i++) {
+      allMonthsRealHa += monthlyPlantingRealMap[i];
     }
-    janSepRealHa = Math.round(janSepRealHa * 100) / 100;
+    allMonthsRealHa = Math.round(allMonthsRealHa * 100) / 100;
 
     const filterMonthNames = (stokMonth && stokMonth !== 'CURRENT' && stokMonth !== 'ALL')
       ? stokMonth.split(',').map((m) => m.trim().toLowerCase())
       : [];
 
-    let displayedRealHa = janSepRealHa;
-    let displayedPeriodLabel = 'Jan - Sep 2026';
+    const lastActiveMonthIdx = latestMonthWithData > 0 ? latestMonthWithData : 12;
+    const lastActiveMonthAbbr = MONTH_DISPLAY_NAMES[lastActiveMonthIdx - 1] || 'Des';
+    let displayedRealHa = allMonthsRealHa;
+    let displayedPeriodLabel =
+      lastActiveMonthIdx === 1
+        ? `Jan ${currentYear}`
+        : `Jan - ${lastActiveMonthAbbr} ${currentYear}`;
     let isFilteredPeriod = false;
 
     if (filterMonthNames.length > 0) {
@@ -268,7 +265,7 @@ export async function GET(request: Request) {
       targetFullYearHa: Math.round(targetYearHa * 100) / 100,
       targetRencanaHa: Math.round(fullYearRcnTanamHa * 100) / 100,
       pencapaianPct: Math.round(pencapaianPct * 10) / 10,
-      ytdHa: janSepRealHa,
+      ytdHa: allMonthsRealHa,
       ytdRcnHa: 1060.0,
       periodLabel: displayedPeriodLabel,
       isFilteredPeriod,

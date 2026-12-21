@@ -1,4 +1,6 @@
 import { prisma } from './prisma';
+import { extractPlantingRecordYmd } from './plantingTransactionFilter';
+import tanamBenchmarkTemplate from './tanamBenchmark.json';
 
 export interface DynamicProsesTanamItem {
   wilayah: string;
@@ -264,16 +266,11 @@ export async function getDynamicTanamChartsData() {
   const realTanamBibitDonut: Record<string, any> = {};
 
   for (const m of monthsConfig) {
+    const targetMonthNum = parseInt(m.num, 10);
     const monthRecs = records.filter((r) => {
-      if (r.tanggal) {
-        const parts = r.tanggal.split('/');
-        return parts.length === 3 && parts[1] === m.num && parts[2] === '2026';
-      }
-      if (r.tanggalDate) {
-        const d = new Date(r.tanggalDate);
-        return d.getFullYear() === 2026 && d.getMonth() + 1 === parseInt(m.num, 10);
-      }
-      return false;
+      if (r.aktivitas && r.aktivitas.toLowerCase().includes('petik')) return false;
+      const ymd = extractPlantingRecordYmd(r);
+      return Boolean(ymd && ymd.year === 2026 && ymd.month === targetMonthNum);
     });
 
     let totalHa = 0;
@@ -531,10 +528,40 @@ export async function getDynamicTanamChartsData() {
 
   const realTanamKemarin = computeDynamicRealTanamKemarin(records);
 
+  // Bangun tanamBenchmark (Monitoring Tanam) dengan nilai Real bulanan dari PlantingDetail
+  const monthRealByKey = new Map<string, number>();
+  for (const item of sebaranBibitBulan) {
+    const normKey = item.monthKey.replace('Mei-26', 'May-26').replace('Agu-26', 'Aug-26').replace('Okt-26', 'Oct-26').replace('Des-26', 'Dec-26');
+    monthRealByKey.set(normKey, item.totalHa);
+  }
+  const baseSeries = Array.isArray((tanamBenchmarkTemplate as any)?.series)
+    ? (tanamBenchmarkTemplate as any).series
+    : [];
+  let sumBenchmarkReal = 0;
+  const dynamicSeries = baseSeries.map((row: any) => {
+    const dbReal = monthRealByKey.get(row.month) ?? 0;
+    const resolvedReal = dbReal > 0 ? Number(dbReal.toFixed(2)) : null;
+    if (resolvedReal !== null) sumBenchmarkReal += resolvedReal;
+    return {
+      ...row,
+      real: resolvedReal,
+    };
+  });
+  const tanamBenchmark = {
+    ...(tanamBenchmarkTemplate as any),
+    dataUpdate: realTanamKemarin?.date || (tanamBenchmarkTemplate as any)?.dataUpdate || '-',
+    series: dynamicSeries,
+    totals: {
+      ...((tanamBenchmarkTemplate as any)?.totals || {}),
+      real: Number(sumBenchmarkReal.toFixed(2)),
+    },
+  };
+
   return {
     sebaranBibitBulan,
     realTanamBibitDonut,
     realTanamKemarin,
+    tanamBenchmark,
   };
 }
 
@@ -545,51 +572,35 @@ const INDO_MONTHS = [
 
 export function computeDynamicRealTanamKemarin(records: any[]): any {
   let maxTimestamp = 0;
-  let maxDateStr = '';
+  let maxYmd: { year: number; month: number; day: number } | null = null;
 
   for (const r of records) {
     if (r.aktivitas && r.aktivitas.toLowerCase().includes('petik')) continue;
-    let ts = 0;
-    let str = r.tanggal || '';
-    if (r.tanggal) {
-      const p = r.tanggal.split('/');
-      if (p.length === 3) {
-        ts = new Date(parseInt(p[2], 10), parseInt(p[1], 10) - 1, parseInt(p[0], 10)).getTime();
-      }
-    } else if (r.tanggalDate) {
-      ts = new Date(r.tanggalDate).getTime();
-      const d = new Date(r.tanggalDate);
-      str = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
-    }
+    const ymd = extractPlantingRecordYmd(r);
+    if (!ymd) continue;
+    const ts = Date.UTC(ymd.year, ymd.month - 1, ymd.day);
     if (ts > maxTimestamp) {
       maxTimestamp = ts;
-      maxDateStr = str;
+      maxYmd = ymd;
     }
   }
 
-  if (!maxDateStr || maxTimestamp === 0) return null;
+  if (!maxYmd || maxTimestamp === 0) return null;
 
   const targetDateRecords = records.filter((r) => {
     if (r.aktivitas && r.aktivitas.toLowerCase().includes('petik')) return false;
-    if (r.tanggal === maxDateStr) return true;
-    if (r.tanggalDate) {
-      const d = new Date(r.tanggalDate);
-      const str = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
-      return str === maxDateStr;
-    }
-    return false;
+    const ymd = extractPlantingRecordYmd(r);
+    return Boolean(
+      ymd &&
+      ymd.year === maxYmd!.year &&
+      ymd.month === maxYmd!.month &&
+      ymd.day === maxYmd!.day
+    );
   });
 
-  const parts = maxDateStr.split('/');
-  let dateLabel = maxDateStr;
-  let isoDate = '';
-  if (parts.length === 3) {
-    const d = parseInt(parts[0], 10);
-    const m = parseInt(parts[1], 10);
-    const y = parseInt(parts[2], 10);
-    dateLabel = `${d} ${INDO_MONTHS[m - 1] || 'Oktober'} ${y}`;
-    isoDate = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  }
+  const maxDateStr = `${String(maxYmd.day).padStart(2, '0')}/${String(maxYmd.month).padStart(2, '0')}/${maxYmd.year}`;
+  const dateLabel = `${maxYmd.day} ${INDO_MONTHS[maxYmd.month - 1] || 'Oktober'} ${maxYmd.year}`;
+  const isoDate = `${maxYmd.year}-${String(maxYmd.month).padStart(2, '0')}-${String(maxYmd.day).padStart(2, '0')}`;
 
   const items = targetDateRecords.map((r, idx) => {
     let kelas = 'Kecil';

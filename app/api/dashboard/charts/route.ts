@@ -874,7 +874,7 @@ export async function GET(request: Request) {
           realisasi: s.realisasi || 0,
           deviasi: s.deviasi || 0,
         })),
-        tanamBenchmark: tanamBenchmarkJson,
+        tanamBenchmark: dynamicTanamCharts.tanamBenchmark || tanamBenchmarkJson,
         realTanamKemarin: dynamicTanamCharts.realTanamKemarin || realTanamKemarinJson,
         realTanamBibitDonut: dynamicTanamCharts.realTanamBibitDonut || realTanamBibitDonutJson,
         sebaranBibitBulan: dynamicTanamCharts.sebaranBibitBulan || sebaranBibitBulanJson,
