@@ -1,6 +1,11 @@
 import fs from 'fs';
 import path from 'path';
-import * as XLSX from 'xlsx';
+import type ExcelJS from 'exceljs';
+import {
+  getWorksheetBounds,
+  getWorksheetCellValue,
+  unwrapExcelCellValue,
+} from '@/lib/shared/excelReader';
 import { prisma } from '@/lib/shared/prisma';
 
 export interface LokasiSnapshot {
@@ -155,20 +160,17 @@ function cleanNumOrNull(val: any): number | null {
   return isNaN(n) ? null : n;
 }
 
-export function parseSnapshotFromWorkbook(wb: XLSX.WorkBook): Record<string, LokasiSnapshot> {
-  const sheetNames = wb.SheetNames;
+export function parseSnapshotFromWorkbook(wb: ExcelJS.Workbook): Record<string, LokasiSnapshot> {
   const snapshot: Record<string, LokasiSnapshot> = {};
 
-  const findSheet = (patterns: string[]) => {
-    const match = sheetNames.find((name) =>
-      patterns.some((p) => name.trim().toLowerCase().includes(p.toLowerCase()))
-    );
-    return match ? wb.Sheets[match] : null;
-  };
+  const findSheet = (patterns: string[]) =>
+    wb.worksheets.find((sheet) =>
+      patterns.some((p) => sheet.name.trim().toLowerCase().includes(p.toLowerCase()))
+    ) || null;
 
   // Kumpulkan sheet kandidat untuk dibaca: cari sheet bernama umum dulu, atau seluruh sheet jika tidak ada
   const preferredNames = ['Lokasi Order', 'List Lokasi Order', 'Gorong2 Per Lokasi', 'Monitoring Gorong', 'Monitoring', 'Gorong', 'Rekap', 'Sheet1'];
-  const candidateSheets: XLSX.WorkSheet[] = [];
+  const candidateSheets: ExcelJS.Worksheet[] = [];
 
   for (const p of preferredNames) {
     const s = findSheet([p]);
@@ -177,27 +179,27 @@ export function parseSnapshotFromWorkbook(wb: XLSX.WorkBook): Record<string, Lok
     }
   }
 
-  // Jika belum ada sheet kandidat dari nama-nama di atas, masukkan sheet pertama atau semua sheet
-  if (candidateSheets.length === 0 && sheetNames.length > 0) {
-    for (const name of sheetNames) {
-      if (wb.Sheets[name]) candidateSheets.push(wb.Sheets[name]);
+  // Jika belum ada sheet kandidat dari nama-nama di atas, masukkan semua sheet
+  if (candidateSheets.length === 0 && wb.worksheets.length > 0) {
+    for (const s of wb.worksheets) {
+      candidateSheets.push(s);
     }
   }
 
   // Baca sheet kandidat dengan parser universal dinamis
   for (const wsLO of candidateSheets) {
-    if (!wsLO || !wsLO['!ref']) continue;
-    const range = XLSX.utils.decode_range(wsLO['!ref']);
+    if (!wsLO || wsLO.rowCount === 0) continue;
+    const { maxRow0, maxCol0 } = getWorksheetBounds(wsLO);
 
     // 1. Cari baris header utama (baris yang memiliki sel tepat bernilai 'lokasi' atau 'petak')
     let headerRow = -1;
     let subHeaderRow = -1;
 
-    for (let r = range.s.r; r <= Math.min(range.s.r + 15, range.e.r); r++) {
-      for (let c = range.s.c; c <= range.e.c; c++) {
-        const cell = wsLO[XLSX.utils.encode_cell({ r, c })];
-        if (!cell || cell.v == null) continue;
-        const v = String(cell.v).trim().toLowerCase();
+    for (let r = 0; r <= Math.min(15, maxRow0); r++) {
+      for (let c = 0; c <= maxCol0; c++) {
+        const val = getWorksheetCellValue(wsLO, r, c);
+        if (val == null) continue;
+        const v = String(val).trim().toLowerCase();
         if (v === 'lokasi' || v === 'petak') {
           headerRow = r;
           break;
@@ -209,12 +211,12 @@ export function parseSnapshotFromWorkbook(wb: XLSX.WorkBook): Record<string, Lok
     if (headerRow === -1) continue;
 
     // Cari apakah ada sub-header di baris berikutnya (headerRow + 1)
-    if (headerRow + 1 <= range.e.r) {
+    if (headerRow + 1 <= maxRow0) {
       let subMatches = 0;
-      for (let c = range.s.c; c <= range.e.c; c++) {
-        const cell = wsLO[XLSX.utils.encode_cell({ r: headerRow + 1, c })];
-        if (!cell || cell.v == null) continue;
-        const v = String(cell.v).trim().toLowerCase();
+      for (let c = 0; c <= maxCol0; c++) {
+        const val = getWorksheetCellValue(wsLO, headerRow + 1, c);
+        if (val == null) continue;
+        const v = String(val).trim().toLowerCase();
         if (v.includes('order') || v.includes('drop') || v.includes('pasang') || v.includes('saldo') || v.includes('sisa')) {
           subMatches++;
         }
@@ -229,12 +231,12 @@ export function parseSnapshotFromWorkbook(wb: XLSX.WorkBook): Record<string, Lok
     let curDia: number | null = null;
     let diameterStarted = false;
 
-    for (let c = range.s.c; c <= range.e.c; c++) {
-      const cellTop = wsLO[XLSX.utils.encode_cell({ r: headerRow, c })];
-      const valTop = cellTop && cellTop.v != null ? String(cellTop.v).trim().toLowerCase() : '';
+    for (let c = 0; c <= maxCol0; c++) {
+      const valTopRaw = getWorksheetCellValue(wsLO, headerRow, c);
+      const valTop = valTopRaw != null ? String(valTopRaw).trim().toLowerCase() : '';
 
-      const cellSub = subHeaderRow !== -1 ? wsLO[XLSX.utils.encode_cell({ r: subHeaderRow, c })] : null;
-      const valSub = cellSub && cellSub.v != null ? String(cellSub.v).trim().toLowerCase() : '';
+      const valSubRaw = subHeaderRow !== -1 ? getWorksheetCellValue(wsLO, subHeaderRow, c) : null;
+      const valSub = valSubRaw != null ? String(valSubRaw).trim().toLowerCase() : '';
 
       const combined = (valTop + ' ' + valSub).trim();
 
@@ -309,20 +311,20 @@ export function parseSnapshotFromWorkbook(wb: XLSX.WorkBook): Record<string, Lok
     // Tentukan baris awal data
     let dataStartRow = subHeaderRow !== -1 ? subHeaderRow + 1 : headerRow + 1;
     // Lewati baris nomor urut kolom jika ada (misal baris 6 berisi angka 1, 2, 3...)
-    if (dataStartRow <= range.e.r) {
-      const cell1 = wsLO[XLSX.utils.encode_cell({ r: dataStartRow, c: colMap.lokasi })];
-      const val1 = cell1 && cell1.v !== undefined && cell1.v !== null ? String(cell1.v).trim() : '';
+    if (dataStartRow <= maxRow0) {
+      const raw1 = getWorksheetCellValue(wsLO, dataStartRow, colMap.lokasi);
+      const val1 = raw1 !== undefined && raw1 !== null ? String(raw1).trim() : '';
       if (val1 === '1' || val1 === '2') {
         dataStartRow++;
       }
     }
 
     // 3. Ekstraksi Baris Data
-    for (let r = dataStartRow; r <= range.e.r; r++) {
+    for (let r = dataStartRow; r <= maxRow0; r++) {
       const getVal = (col?: number) => {
         if (col === undefined) return null;
-        const cell = wsLO[XLSX.utils.encode_cell({ r, c: col })];
-        return cell && cell.v !== undefined && cell.v !== null ? cell.v : null;
+        const val = getWorksheetCellValue(wsLO, r, col);
+        return val !== undefined && val !== null ? val : null;
       };
 
       const rawLok = getVal(colMap.lokasi);
@@ -458,15 +460,15 @@ export function parseSnapshotFromWorkbook(wb: XLSX.WorkBook): Record<string, Lok
   const wsLC = findSheet(['List Close']);
   if (wsLC) {
     for (let r = 4; r <= 200; r++) {
-      const cellB = wsLC['B' + r];
-      if (!cellB || !cellB.v) continue;
-      const lok = String(cellB.v).trim().toUpperCase();
+      const valB = unwrapExcelCellValue(wsLC.getCell('B' + r).value);
+      if (valB === undefined || valB === null || valB === '') continue;
+      const lok = String(valB).trim().toUpperCase();
       if (!lok || lok === 'LOKASI' || lok.startsWith('TOTAL') || isExcludedGorongGorongLocation(lok)) continue;
 
-      const wil = cleanStr(wsLC['C' + r]?.v);
-      const luas = cleanNum(wsLC['D' + r]?.v);
-      const tgl = parseExcelDate(wsLC['E' + r]?.v);
-      const ket = cleanStr(wsLC['J' + r]?.v);
+      const wil = cleanStr(unwrapExcelCellValue(wsLC.getCell('C' + r).value));
+      const luas = cleanNum(unwrapExcelCellValue(wsLC.getCell('D' + r).value));
+      const tgl = parseExcelDate(unwrapExcelCellValue(wsLC.getCell('E' + r).value));
+      const ket = cleanStr(unwrapExcelCellValue(wsLC.getCell('J' + r).value));
 
       if (snapshot[lok]) {
         // Catat keterangan jika ada
@@ -501,13 +503,18 @@ export function parseSnapshotFromWorkbook(wb: XLSX.WorkBook): Record<string, Lok
   const wsDO = findSheet(['Data Order']);
   if (wsDO) {
     for (let r = 5; r <= 3000; r++) {
-      const cellC = wsDO['C' + r] || wsDO['B' + r];
-      if (!cellC || !cellC.v) continue;
-      const lok = String(cellC.v).trim().toUpperCase();
+      const valC =
+        unwrapExcelCellValue(wsDO.getCell('C' + r).value) ??
+        unwrapExcelCellValue(wsDO.getCell('B' + r).value);
+      if (valC === undefined || valC === null || valC === '') continue;
+      const lok = String(valC).trim().toUpperCase();
       if (isExcludedGorongGorongLocation(lok)) continue;
 
       if (snapshot[lok] && !snapshot[lok].wilayah && !isLocationWithoutWilayah(lok)) {
-        const rawWil = cleanStr(wsDO['D' + r]?.v || wsDO['B' + r]?.v).toUpperCase();
+        const rawWil = cleanStr(
+          unwrapExcelCellValue(wsDO.getCell('D' + r).value) ??
+            unwrapExcelCellValue(wsDO.getCell('B' + r).value)
+        ).toUpperCase();
         if (/^AW0[1-7]$/.test(rawWil)) {
           snapshot[lok].wilayah = rawWil;
         } else if (/^W0[1-7]$/.test(rawWil)) {
@@ -965,26 +972,20 @@ export async function syncLokasiBelumOrderToDb(): Promise<number> {
 }
 
 export async function syncLokasiBelumOrderFromWorkbook(
-  wb: XLSX.WorkBook,
+  wb: ExcelJS.Workbook,
   mode: 'full_replace' | 'partial' = 'full_replace'
 ): Promise<number> {
-  const sheetNames = wb.SheetNames || [];
-  const match = sheetNames.find((name) =>
+  const ws = wb.worksheets.find((sheet) =>
     ['lokasi belum order', 'belum order', 'list lokasi belum order'].some((p) =>
-      name.trim().toLowerCase().includes(p)
+      sheet.name.trim().toLowerCase().includes(p)
     )
   );
 
-  if (!match) {
+  if (!ws || ws.rowCount === 0) {
     return await syncLokasiBelumOrderToDb();
   }
 
-  const ws = wb.Sheets[match];
-  if (!ws || !ws['!ref']) {
-    return await syncLokasiBelumOrderToDb();
-  }
-
-  const range = XLSX.utils.decode_range(ws['!ref']);
+  const { maxRow0, maxCol0 } = getWorksheetBounds(ws);
   let cWilayah = -1;
   let cLokasi = -1;
   let cLuasNetto = -1;
@@ -992,11 +993,11 @@ export async function syncLokasiBelumOrderFromWorkbook(
   let cAktBk = -1;
   let headerRow = -1;
 
-  for (let r = range.s.r; r <= Math.min(range.s.r + 5, range.e.r); r++) {
-    for (let c = range.s.c; c <= Math.min(range.e.c, 15); c++) {
-      const cell = ws[XLSX.utils.encode_cell({ r, c })];
-      if (!cell || cell.v == null) continue;
-      const text = String(cell.v).toLowerCase().trim();
+  for (let r = 0; r <= Math.min(5, maxRow0); r++) {
+    for (let c = 0; c <= Math.min(maxCol0, 15); c++) {
+      const val = getWorksheetCellValue(ws, r, c);
+      if (val == null) continue;
+      const text = String(val).toLowerCase().trim();
       if (text === 'lokasi' || text === 'petak') {
         cLokasi = c;
         headerRow = r;
@@ -1019,14 +1020,14 @@ export async function syncLokasiBelumOrderFromWorkbook(
 
   const getCellVal = (r: number, col: number) => {
     if (col < 0) return null;
-    const cell = ws[XLSX.utils.encode_cell({ r, c: col })];
-    return cell && cell.v !== undefined && cell.v !== null ? cell.v : null;
+    const val = getWorksheetCellValue(ws, r, col);
+    return val !== undefined && val !== null ? val : null;
   };
 
   const belumOrderRecords: any[] = [];
   const seenLokasi = new Set<string>();
 
-  for (let r = headerRow + 1; r <= range.e.r; r++) {
+  for (let r = headerRow + 1; r <= maxRow0; r++) {
     const rawLok = getCellVal(r, cLokasi);
     if (!rawLok) continue;
     const lokStr = String(rawLok).trim().toUpperCase();
@@ -1100,16 +1101,13 @@ function cleanNumberQty(val: any): number {
 }
 
 export async function syncMasterDataOrderFromWorkbook(
-  wb: XLSX.WorkBook,
+  wb: ExcelJS.Workbook,
   mode: 'full_replace' | 'partial' = 'full_replace'
 ): Promise<number> {
-  const sheetNames = wb.SheetNames || [];
-  const match = sheetNames.find((name) => {
-    const n = name.trim().toLowerCase();
+  const ws = wb.worksheets.find((sheet) => {
+    const n = sheet.name.trim().toLowerCase();
     return n.includes('order') || n.includes('pesan') || n.includes('gorong');
   });
-  if (!match) return 0;
-  const ws = wb.Sheets[match];
   if (!ws) return 0;
 
   // 1. Ambil map lookup MasterStatusLokasi (strucPlant)
@@ -1124,7 +1122,7 @@ export async function syncMasterDataOrderFromWorkbook(
   }
 
   // 2. Deteksi posisi kolom header secara dinamis (mendukung format PG1 lama 10 kolom, template resmi baru, dan format bebas)
-  const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:Z500');
+  const { maxRow0, maxCol0 } = getWorksheetBounds(ws);
   let cArea = -1;
   let cLokasi = -1;
   let cWilayah = -1;
@@ -1137,11 +1135,11 @@ export async function syncMasterDataOrderFromWorkbook(
   let cPenginput = -1;
   let headerRow = -1;
 
-  for (let r = range.s.r; r <= Math.min(range.s.r + 10, range.e.r); r++) {
-    for (let c = range.s.c; c <= Math.min(range.e.c, 25); c++) {
-      const cell = ws[XLSX.utils.encode_cell({ r, c })];
-      if (!cell || cell.v === undefined || cell.v === null) continue;
-      const text = String(cell.v).toLowerCase().trim();
+  for (let r = 0; r <= Math.min(10, maxRow0); r++) {
+    for (let c = 0; c <= Math.min(maxCol0, 25); c++) {
+      const val = getWorksheetCellValue(ws, r, c);
+      if (val === undefined || val === null) continue;
+      const text = String(val).toLowerCase().trim();
 
       if (text === 'area') cArea = c;
       else if (text === 'lokasi' || text === 'petak') {
@@ -1161,11 +1159,11 @@ export async function syncMasterDataOrderFromWorkbook(
   }
 
   // Jika baris header utama ditemukan tapi diameter belum terdeteksi (misal ada sub-header di baris berikutnya)
-  if (headerRow !== -1 && (cD40 === -1 || cD60 === -1 || cD80 === -1 || cD100 === -1) && headerRow + 1 <= range.e.r) {
-    for (let c = range.s.c; c <= Math.min(range.e.c, 25); c++) {
-      const cell = ws[XLSX.utils.encode_cell({ r: headerRow + 1, c })];
-      if (!cell || cell.v === undefined || cell.v === null) continue;
-      const text = String(cell.v).toLowerCase().trim();
+  if (headerRow !== -1 && (cD40 === -1 || cD60 === -1 || cD80 === -1 || cD100 === -1) && headerRow + 1 <= maxRow0) {
+    for (let c = 0; c <= Math.min(maxCol0, 25); c++) {
+      const val = getWorksheetCellValue(ws, headerRow + 1, c);
+      if (val === undefined || val === null) continue;
+      const text = String(val).toLowerCase().trim();
       if (cD100 === -1 && (text.includes('100') || text.includes('d100') || text.includes('ø100'))) cD100 = c;
       else if (cD80 === -1 && (text.includes('80') || text.includes('d80') || text.includes('ø80'))) cD80 = c;
       else if (cD60 === -1 && (text.includes('60') || text.includes('d60') || text.includes('ø60'))) cD60 = c;
@@ -1195,9 +1193,9 @@ export async function syncMasterDataOrderFromWorkbook(
 
   let dataStartRow = headerRow + 1;
   // Jika baris berikutnya masih memuat nomor diameter (40/60/80/100), lewati ke baris setelahnya
-  if (dataStartRow <= range.e.r) {
-    const checkCell = ws[XLSX.utils.encode_cell({ r: dataStartRow, c: cD40 !== -1 ? cD40 : 4 })];
-    const val = checkCell ? String(checkCell.v).trim() : '';
+  if (dataStartRow <= maxRow0) {
+    const checkVal = getWorksheetCellValue(ws, dataStartRow, cD40 !== -1 ? cD40 : 4);
+    const val = checkVal !== undefined && checkVal !== null ? String(checkVal).trim() : '';
     if (val === '40' || val.toLowerCase().includes('diameter')) {
       dataStartRow++;
     }
@@ -1205,12 +1203,12 @@ export async function syncMasterDataOrderFromWorkbook(
 
   const getCellVal = (r: number, col: number) => {
     if (col < 0) return null;
-    const cell = ws[XLSX.utils.encode_cell({ r, c: col })];
-    return cell && cell.v !== undefined && cell.v !== null ? cell.v : null;
+    const val = getWorksheetCellValue(ws, r, col);
+    return val !== undefined && val !== null ? val : null;
   };
 
   const dataOrderRows: any[] = [];
-  for (let r = dataStartRow; r <= range.e.r; r++) {
+  for (let r = dataStartRow; r <= maxRow0; r++) {
     const lokVal = getCellVal(r, cLokasi);
     if (!lokVal) continue;
     const lokStr = String(lokVal).trim().toUpperCase();
@@ -1299,16 +1297,13 @@ export async function syncMasterDataOrderFromWorkbook(
 }
 
 export async function syncMasterDataDropFromWorkbook(
-  wb: XLSX.WorkBook,
+  wb: ExcelJS.Workbook,
   mode: 'full_replace' | 'partial' = 'full_replace'
 ): Promise<number> {
-  const sheetNames = wb.SheetNames || [];
-  const match = sheetNames.find((name) => {
-    const n = name.trim().toLowerCase();
+  const ws = wb.worksheets.find((sheet) => {
+    const n = sheet.name.trim().toLowerCase();
     return n.includes('drop') || n.includes('kirim');
   });
-  if (!match) return 0;
-  const ws = wb.Sheets[match];
   if (!ws) return 0;
 
   // 1. Ambil map lookup MasterStatusLokasi (strucPlant)
@@ -1321,7 +1316,7 @@ export async function syncMasterDataDropFromWorkbook(
   }
 
   // 2. Deteksi posisi kolom header secara dinamis
-  const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:Z500');
+  const { maxRow0, maxCol0 } = getWorksheetBounds(ws);
   let cLokasi = -1;
   let cWilayah = -1;
   let cTanggal = -1;
@@ -1332,11 +1327,11 @@ export async function syncMasterDataDropFromWorkbook(
   let cPenginputDrop = -1;
   let headerRow = -1;
 
-  for (let r = range.s.r; r <= Math.min(range.s.r + 10, range.e.r); r++) {
-    for (let c = range.s.c; c <= Math.min(range.e.c, 25); c++) {
-      const cell = ws[XLSX.utils.encode_cell({ r, c })];
-      if (!cell || cell.v === undefined || cell.v === null) continue;
-      const text = String(cell.v).toLowerCase().trim();
+  for (let r = 0; r <= Math.min(10, maxRow0); r++) {
+    for (let c = 0; c <= Math.min(maxCol0, 25); c++) {
+      const val = getWorksheetCellValue(ws, r, c);
+      if (val === undefined || val === null) continue;
+      const text = String(val).toLowerCase().trim();
 
       if (text === 'lokasi' || text === 'petak') {
         cLokasi = c;
@@ -1361,11 +1356,11 @@ export async function syncMasterDataDropFromWorkbook(
   }
 
   // Jika baris header utama ditemukan tapi diameter belum terdeteksi (misal ada sub-header di baris berikutnya)
-  if (headerRow !== -1 && (cD40 === -1 || cD60 === -1 || cD80 === -1 || cD100 === -1) && headerRow + 1 <= range.e.r) {
-    for (let c = range.s.c; c <= Math.min(range.e.c, 25); c++) {
-      const cell = ws[XLSX.utils.encode_cell({ r: headerRow + 1, c })];
-      if (!cell || cell.v === undefined || cell.v === null) continue;
-      const text = String(cell.v).toLowerCase().trim();
+  if (headerRow !== -1 && (cD40 === -1 || cD60 === -1 || cD80 === -1 || cD100 === -1) && headerRow + 1 <= maxRow0) {
+    for (let c = 0; c <= Math.min(maxCol0, 25); c++) {
+      const val = getWorksheetCellValue(ws, headerRow + 1, c);
+      if (val === undefined || val === null) continue;
+      const text = String(val).toLowerCase().trim();
       if (cD100 === -1 && (text.includes('100') || text.includes('d100') || text.includes('ø100'))) cD100 = c;
       else if (cD80 === -1 && (text.includes('80') || text.includes('d80') || text.includes('ø80'))) cD80 = c;
       else if (cD60 === -1 && (text.includes('60') || text.includes('d60') || text.includes('ø60'))) cD60 = c;
@@ -1385,7 +1380,11 @@ export async function syncMasterDataDropFromWorkbook(
   if (cLokasi === -1) {
     headerRow = 0;
     // Check if PG1 layout
-    if (ws['C4'] || ws['C5'] || ws['C7']) {
+    if (
+      unwrapExcelCellValue(ws.getCell('C4').value) != null ||
+      unwrapExcelCellValue(ws.getCell('C5').value) != null ||
+      unwrapExcelCellValue(ws.getCell('C7').value) != null
+    ) {
       cLokasi = 2; cWilayah = 3; cTanggal = 6; cD40 = 8; cD60 = 9; cD80 = 10; cD100 = 11;
     } else {
       // 7-col layout: Lokasi(0), Wilayah(1), Tanggal(2), D40(3), D60(4), D80(5), D100(6)
@@ -1394,9 +1393,9 @@ export async function syncMasterDataDropFromWorkbook(
   }
 
   let dataStartRow = headerRow + 1;
-  if (dataStartRow <= range.e.r) {
-    const checkCell = ws[XLSX.utils.encode_cell({ r: dataStartRow, c: cD40 !== -1 ? cD40 : 3 })];
-    const val = checkCell ? String(checkCell.v).trim() : '';
+  if (dataStartRow <= maxRow0) {
+    const checkVal = getWorksheetCellValue(ws, dataStartRow, cD40 !== -1 ? cD40 : 3);
+    const val = checkVal !== undefined && checkVal !== null ? String(checkVal).trim() : '';
     if (val === '40' || val.toLowerCase().includes('diameter')) {
       dataStartRow++;
     }
@@ -1404,12 +1403,12 @@ export async function syncMasterDataDropFromWorkbook(
 
   const getCellVal = (r: number, col: number) => {
     if (col < 0) return null;
-    const cell = ws[XLSX.utils.encode_cell({ r, c: col })];
-    return cell && cell.v !== undefined && cell.v !== null ? cell.v : null;
+    const val = getWorksheetCellValue(ws, r, col);
+    return val !== undefined && val !== null ? val : null;
   };
 
   const dataDropRows: any[] = [];
-  for (let r = dataStartRow; r <= range.e.r; r++) {
+  for (let r = dataStartRow; r <= maxRow0; r++) {
     const lokVal = getCellVal(r, cLokasi);
     if (!lokVal) continue;
     const lokStr = String(lokVal).trim().toUpperCase();
@@ -1496,20 +1495,17 @@ export async function syncMasterDataDropFromWorkbook(
 }
 
 export async function syncMasterDataPindahFromWorkbook(
-  wb: XLSX.WorkBook,
+  wb: ExcelJS.Workbook,
   mode: 'full_replace' | 'partial' = 'full_replace'
 ): Promise<number> {
-  const sheetNames = wb.SheetNames || [];
-  let match = sheetNames.find((name) => {
-    const n = name.trim().toLowerCase();
+  let ws = wb.worksheets.find((sheet) => {
+    const n = sheet.name.trim().toLowerCase();
     return n.includes('pindah') || n.includes('transfer') || n.includes('mutasi');
   });
   // JAMINAN: Jika tidak ada sheet bernama 'pindah', ambil sheet pertama agar data tidak pernah gagal terbaca!
-  if (!match && sheetNames.length > 0) {
-    match = sheetNames[0];
+  if (!ws && wb.worksheets.length > 0) {
+    ws = wb.worksheets[0];
   }
-  if (!match) return 0;
-  const ws = wb.Sheets[match];
   if (!ws) return 0;
 
   // 1. Ambil map lookup MasterStatusLokasi (strucPlant)
@@ -1522,7 +1518,7 @@ export async function syncMasterDataPindahFromWorkbook(
   }
 
   // 2. Deteksi posisi kolom header secara dinamis
-  const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:Z500');
+  const { maxRow0, maxCol0 } = getWorksheetBounds(ws);
   let cLokasiPengirim = -1;
   let cWilayahPengirim = -1;
   let cLokasiPenerima = -1;
@@ -1536,11 +1532,11 @@ export async function syncMasterDataPindahFromWorkbook(
   let cKeterangan = -1;
   let headerRow = -1;
 
-  for (let r = range.s.r; r <= Math.min(range.s.r + 10, range.e.r); r++) {
-    for (let c = range.s.c; c <= Math.min(range.e.c, 25); c++) {
-      const cell = ws[XLSX.utils.encode_cell({ r, c })];
-      if (!cell || cell.v === undefined || cell.v === null) continue;
-      const text = String(cell.v).toLowerCase().trim();
+  for (let r = 0; r <= Math.min(10, maxRow0); r++) {
+    for (let c = 0; c <= Math.min(maxCol0, 25); c++) {
+      const val = getWorksheetCellValue(ws, r, c);
+      if (val === undefined || val === null) continue;
+      const text = String(val).toLowerCase().trim();
 
       if (text.includes('pengirim') || text.includes('asal') || text === 'dari') {
         if (text.includes('wil') || text.includes('wilayah')) {
@@ -1576,11 +1572,11 @@ export async function syncMasterDataPindahFromWorkbook(
   }
 
   // Jika baris header utama ditemukan tapi diameter belum terdeteksi (misal ada sub-header di baris berikutnya)
-  if (headerRow !== -1 && (cD40 === -1 || cD60 === -1 || cD80 === -1 || cD100 === -1) && headerRow + 1 <= range.e.r) {
-    for (let c = range.s.c; c <= Math.min(range.e.c, 25); c++) {
-      const cell = ws[XLSX.utils.encode_cell({ r: headerRow + 1, c })];
-      if (!cell || cell.v === undefined || cell.v === null) continue;
-      const text = String(cell.v).toLowerCase().trim();
+  if (headerRow !== -1 && (cD40 === -1 || cD60 === -1 || cD80 === -1 || cD100 === -1) && headerRow + 1 <= maxRow0) {
+    for (let c = 0; c <= Math.min(maxCol0, 25); c++) {
+      const val = getWorksheetCellValue(ws, headerRow + 1, c);
+      if (val === undefined || val === null) continue;
+      const text = String(val).toLowerCase().trim();
       if (cD100 === -1 && (text.includes('100') || text.includes('d100') || text.includes('ø100'))) cD100 = c;
       else if (cD80 === -1 && (text.includes('80') || text.includes('d80') || text.includes('ø80'))) cD80 = c;
       else if (cD60 === -1 && (text.includes('60') || text.includes('d60') || text.includes('ø60'))) cD60 = c;
@@ -1606,9 +1602,9 @@ export async function syncMasterDataPindahFromWorkbook(
   }
 
   let dataStartRow = headerRow + 1;
-  if (dataStartRow <= range.e.r) {
-    const checkCell = ws[XLSX.utils.encode_cell({ r: dataStartRow, c: cD40 !== -1 ? cD40 : 6 })];
-    const val = checkCell ? String(checkCell.v).trim() : '';
+  if (dataStartRow <= maxRow0) {
+    const checkVal = getWorksheetCellValue(ws, dataStartRow, cD40 !== -1 ? cD40 : 6);
+    const val = checkVal !== undefined && checkVal !== null ? String(checkVal).trim() : '';
     if (val === '40' || val.toLowerCase().includes('diameter')) {
       dataStartRow++;
     }
@@ -1616,12 +1612,12 @@ export async function syncMasterDataPindahFromWorkbook(
 
   const getCellVal = (r: number, col: number) => {
     if (col < 0) return null;
-    const cell = ws[XLSX.utils.encode_cell({ r, c: col })];
-    return cell && cell.v !== undefined && cell.v !== null ? cell.v : null;
+    const val = getWorksheetCellValue(ws, r, col);
+    return val !== undefined && val !== null ? val : null;
   };
 
   const dataPindahRows: any[] = [];
-  for (let r = dataStartRow; r <= range.e.r; r++) {
+  for (let r = dataStartRow; r <= maxRow0; r++) {
     const pengirimVal = getCellVal(r, cLokasiPengirim);
     const penerimaVal = getCellVal(r, cLokasiPenerima);
     if (!pengirimVal && !penerimaVal) continue;

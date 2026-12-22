@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
 import { verifyAdminSession } from '@/lib/gorong-gorong/masterDataApiHelper';
-import * as XLSX from 'xlsx';
+import { loadExcelWorkbook, unwrapExcelCellValue, validateExcelUploadFile } from '@/lib/shared/excelReader';
 import { 
   parseSnapshotFromWorkbook, 
   saveSnapshotToFile, 
@@ -53,18 +53,13 @@ export async function POST(request: NextRequest) {
     const isPartial = mode === 'partial' || mode === 'merge';
     const uploadedBy = (formData.get('uploadedBy') as string) || 'admin';
 
-    if (!file) {
-      return NextResponse.json(
-        { success: false, message: 'File Excel (.xlsx/.xls) wajib diunggah.' },
-        { status: 400 }
-      );
-    }
+    const fileCheck = validateExcelUploadFile(file);
+    if (!fileCheck.ok) return fileCheck.response;
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const wb = XLSX.read(buffer, { type: 'buffer' });
+    const buffer = Buffer.from(await fileCheck.file.arrayBuffer());
+    const wb = await loadExcelWorkbook(buffer);
 
-    const sheetNames = wb.SheetNames;
-    if (!sheetNames || sheetNames.length === 0) {
+    if (!wb.worksheets || wb.worksheets.length === 0) {
       return NextResponse.json(
         { success: false, message: 'File Excel tidak memiliki sheet yang dapat dibaca.' },
         { status: 400 }
@@ -115,12 +110,12 @@ export async function POST(request: NextRequest) {
     masterDataDropCount = await syncMasterDataDropFromWorkbook(wb, isPartial ? 'partial' : 'full_replace');
 
     // Identifikasi sheet berdasarkan nama
-    const findSheet = (patterns: string[]) => {
-      const match = sheetNames.find((name) =>
-        patterns.some((p) => name.trim().toLowerCase().includes(p.toLowerCase()))
-      );
-      return match ? wb.Sheets[match] : null;
-    };
+    const findSheet = (patterns: string[]) =>
+      wb.worksheets.find((sheet) =>
+        patterns.some((p) => sheet.name.trim().toLowerCase().includes(p.toLowerCase()))
+      ) || null;
+    const getCellV = (ws: NonNullable<ReturnType<typeof findSheet>>, ref: string) =>
+      unwrapExcelCellValue(ws.getCell(ref).value);
 
     const wsLokasiOrder = findSheet(['Lokasi Order', 'Gorong2 Per Lokasi', 'Monitoring Gorong']);
     const wsDataOrder = findSheet(['Data Order']);
@@ -145,20 +140,21 @@ export async function POST(request: NextRequest) {
     if (!hasRekapSheet && wsDataOrder) {
       // Data Order: Lokasi di Col C, Wilayah di Col D, Tanggal di Col F, Qty D40:G, D60:H, D80:I, D100:J (Row 6/7 ke atas)
       for (let r = 5; r <= 3500; r++) {
-        const cellC = wsDataOrder['C' + r] || wsDataOrder['B' + r];
-        if (!cellC || !cellC.v) continue;
-        const lokStr = String(cellC.v).trim().toUpperCase();
+        const valC = getCellV(wsDataOrder, 'C' + r) ?? getCellV(wsDataOrder, 'B' + r);
+        if (valC === undefined || valC === null || valC === '') continue;
+        const lokStr = String(valC).trim().toUpperCase();
         if (!lokStr || lokStr === 'LOKASI' || lokStr.startsWith('TOTAL') || isExcludedGorongGorongLocation(lokStr)) continue;
 
-        const rawWil = wsDataOrder['D' + r] ? String(wsDataOrder['D' + r].v).trim().toUpperCase() : '';
+        const valWil = getCellV(wsDataOrder, 'D' + r);
+        const rawWil = valWil ? String(valWil).trim().toUpperCase() : '';
         const wilayah = isLocationWithoutWilayah(lokStr) ? null : (/^AW0[1-7]$/.test(rawWil) ? rawWil : (/^W0[1-7]$/.test(rawWil) ? 'A' + rawWil : rawWil || null));
-        const rawDate = wsDataOrder['F' + r] ? wsDataOrder['F' + r].v : null;
+        const rawDate = getCellV(wsDataOrder, 'F' + r) ?? null;
         const tanggal = parseExcelDate(rawDate);
 
-        const qtyD40 = cleanQty(wsDataOrder['G' + r] ? wsDataOrder['G' + r].v : 0);
-        const qtyD60 = cleanQty(wsDataOrder['H' + r] ? wsDataOrder['H' + r].v : 0);
-        const qtyD80 = cleanQty(wsDataOrder['I' + r] ? wsDataOrder['I' + r].v : 0);
-        const qtyD100 = cleanQty(wsDataOrder['J' + r] ? wsDataOrder['J' + r].v : 0);
+        const qtyD40 = cleanQty(getCellV(wsDataOrder, 'G' + r) ?? 0);
+        const qtyD60 = cleanQty(getCellV(wsDataOrder, 'H' + r) ?? 0);
+        const qtyD80 = cleanQty(getCellV(wsDataOrder, 'I' + r) ?? 0);
+        const qtyD100 = cleanQty(getCellV(wsDataOrder, 'J' + r) ?? 0);
 
         if (qtyD40 > 0 || qtyD60 > 0 || qtyD80 > 0 || qtyD100 > 0) {
           touchedLocations.add(lokStr);
@@ -182,20 +178,21 @@ export async function POST(request: NextRequest) {
     if (!hasRekapSheet && wsDataDrop) {
       // Data Drop: Lokasi di Col C, Wilayah di Col D, Tanggal di Col G, Qty D40:I, D60:J, D80:K, D100:L (Row 6/7 ke atas)
       for (let r = 5; r <= 3500; r++) {
-        const cellC = wsDataDrop['C' + r] || wsDataDrop['B' + r];
-        if (!cellC || !cellC.v) continue;
-        const lokStr = String(cellC.v).trim().toUpperCase();
+        const valC = getCellV(wsDataDrop, 'C' + r) ?? getCellV(wsDataDrop, 'B' + r);
+        if (valC === undefined || valC === null || valC === '') continue;
+        const lokStr = String(valC).trim().toUpperCase();
         if (!lokStr || lokStr === 'LOKASI' || lokStr.startsWith('TOTAL') || isExcludedGorongGorongLocation(lokStr)) continue;
 
-        const rawWil = wsDataDrop['D' + r] ? String(wsDataDrop['D' + r].v).trim().toUpperCase() : '';
+        const valWil = getCellV(wsDataDrop, 'D' + r);
+        const rawWil = valWil ? String(valWil).trim().toUpperCase() : '';
         const wilayah = isLocationWithoutWilayah(lokStr) ? null : (/^AW0[1-7]$/.test(rawWil) ? rawWil : (/^W0[1-7]$/.test(rawWil) ? 'A' + rawWil : rawWil || null));
-        const rawDate = wsDataDrop['G' + r] ? wsDataDrop['G' + r].v : null;
+        const rawDate = getCellV(wsDataDrop, 'G' + r) ?? null;
         const tanggal = parseExcelDate(rawDate);
 
-        const qtyD40 = cleanQty(wsDataDrop['I' + r] ? wsDataDrop['I' + r].v : 0);
-        const qtyD60 = cleanQty(wsDataDrop['J' + r] ? wsDataDrop['J' + r].v : 0);
-        const qtyD80 = cleanQty(wsDataDrop['K' + r] ? wsDataDrop['K' + r].v : 0);
-        const qtyD100 = cleanQty(wsDataDrop['L' + r] ? wsDataDrop['L' + r].v : 0);
+        const qtyD40 = cleanQty(getCellV(wsDataDrop, 'I' + r) ?? 0);
+        const qtyD60 = cleanQty(getCellV(wsDataDrop, 'J' + r) ?? 0);
+        const qtyD80 = cleanQty(getCellV(wsDataDrop, 'K' + r) ?? 0);
+        const qtyD100 = cleanQty(getCellV(wsDataDrop, 'L' + r) ?? 0);
 
         if (qtyD40 > 0 || qtyD60 > 0 || qtyD80 > 0 || qtyD100 > 0) {
           touchedLocations.add(lokStr);
@@ -219,20 +216,21 @@ export async function POST(request: NextRequest) {
     if (!hasRekapSheet && wsDataPasangMan) {
       // Data Pasang Man.: Lokasi di Col C, Wilayah di Col D, Tanggal di Col F, Qty D40:G, D60:H, D80:I, D100:J (Row 6/7 ke atas)
       for (let r = 5; r <= 3500; r++) {
-        const cellC = wsDataPasangMan['C' + r] || wsDataPasangMan['B' + r];
-        if (!cellC || !cellC.v) continue;
-        const lokStr = String(cellC.v).trim().toUpperCase();
+        const valC = getCellV(wsDataPasangMan, 'C' + r) ?? getCellV(wsDataPasangMan, 'B' + r);
+        if (valC === undefined || valC === null || valC === '') continue;
+        const lokStr = String(valC).trim().toUpperCase();
         if (!lokStr || lokStr === 'LOKASI' || lokStr.startsWith('TOTAL') || isExcludedGorongGorongLocation(lokStr)) continue;
 
-        const rawWil = wsDataPasangMan['D' + r] ? String(wsDataPasangMan['D' + r].v).trim().toUpperCase() : '';
+        const valWil = getCellV(wsDataPasangMan, 'D' + r);
+        const rawWil = valWil ? String(valWil).trim().toUpperCase() : '';
         const wilayah = isLocationWithoutWilayah(lokStr) ? null : (/^AW0[1-7]$/.test(rawWil) ? rawWil : (/^W0[1-7]$/.test(rawWil) ? 'A' + rawWil : rawWil || null));
-        const rawDate = wsDataPasangMan['F' + r] ? wsDataPasangMan['F' + r].v : null;
+        const rawDate = getCellV(wsDataPasangMan, 'F' + r) ?? null;
         const tanggal = parseExcelDate(rawDate);
 
-        const qtyD40 = cleanQty(wsDataPasangMan['G' + r] ? wsDataPasangMan['G' + r].v : 0);
-        const qtyD60 = cleanQty(wsDataPasangMan['H' + r] ? wsDataPasangMan['H' + r].v : 0);
-        const qtyD80 = cleanQty(wsDataPasangMan['I' + r] ? wsDataPasangMan['I' + r].v : 0);
-        const qtyD100 = cleanQty(wsDataPasangMan['J' + r] ? wsDataPasangMan['J' + r].v : 0);
+        const qtyD40 = cleanQty(getCellV(wsDataPasangMan, 'G' + r) ?? 0);
+        const qtyD60 = cleanQty(getCellV(wsDataPasangMan, 'H' + r) ?? 0);
+        const qtyD80 = cleanQty(getCellV(wsDataPasangMan, 'I' + r) ?? 0);
+        const qtyD100 = cleanQty(getCellV(wsDataPasangMan, 'J' + r) ?? 0);
 
         if (qtyD40 > 0 || qtyD60 > 0 || qtyD80 > 0 || qtyD100 > 0) {
           touchedLocations.add(lokStr);
@@ -256,23 +254,24 @@ export async function POST(request: NextRequest) {
     if (!hasRekapSheet && wsDataPasangSap) {
       // Data Pasang SAP: Lokasi di Col C, Wilayah di Col D, Tanggal di Col F, Qty D40:G, D60:H, D80:I, D100:J, Ref Lokasi di Col N
       for (let r = 5; r <= 3500; r++) {
-        const cellC = wsDataPasangSap['C' + r] || wsDataPasangSap['B' + r];
-        if (!cellC || !cellC.v) continue;
-        const lokStr = String(cellC.v).trim().toUpperCase();
+        const valC = getCellV(wsDataPasangSap, 'C' + r) ?? getCellV(wsDataPasangSap, 'B' + r);
+        if (valC === undefined || valC === null || valC === '') continue;
+        const lokStr = String(valC).trim().toUpperCase();
         if (!lokStr || lokStr === 'LOKASI' || lokStr.startsWith('TOTAL') || isExcludedGorongGorongLocation(lokStr)) continue;
 
-        const rawWil = wsDataPasangSap['D' + r] ? String(wsDataPasangSap['D' + r].v).trim().toUpperCase() : '';
+        const valWil = getCellV(wsDataPasangSap, 'D' + r);
+        const rawWil = valWil ? String(valWil).trim().toUpperCase() : '';
         const wilayah = isLocationWithoutWilayah(lokStr) ? null : (/^AW0[1-7]$/.test(rawWil) ? rawWil : (/^W0[1-7]$/.test(rawWil) ? 'A' + rawWil : rawWil || null));
-        const rawDate = wsDataPasangSap['F' + r] ? wsDataPasangSap['F' + r].v : null;
+        const rawDate = getCellV(wsDataPasangSap, 'F' + r) ?? null;
         const tanggal = parseExcelDate(rawDate);
 
-        const qtyD40 = cleanQty(wsDataPasangSap['G' + r] ? wsDataPasangSap['G' + r].v : 0);
-        const qtyD60 = cleanQty(wsDataPasangSap['H' + r] ? wsDataPasangSap['H' + r].v : 0);
-        const qtyD80 = cleanQty(wsDataPasangSap['I' + r] ? wsDataPasangSap['I' + r].v : 0);
-        const qtyD100 = cleanQty(wsDataPasangSap['J' + r] ? wsDataPasangSap['J' + r].v : 0);
+        const qtyD40 = cleanQty(getCellV(wsDataPasangSap, 'G' + r) ?? 0);
+        const qtyD60 = cleanQty(getCellV(wsDataPasangSap, 'H' + r) ?? 0);
+        const qtyD80 = cleanQty(getCellV(wsDataPasangSap, 'I' + r) ?? 0);
+        const qtyD100 = cleanQty(getCellV(wsDataPasangSap, 'J' + r) ?? 0);
 
-        const cellN = wsDataPasangSap['N' + r];
-        const refLok = cellN ? String(cellN.v).trim().toUpperCase() : lokStr;
+        const valN = getCellV(wsDataPasangSap, 'N' + r);
+        const refLok = valN ? String(valN).trim().toUpperCase() : lokStr;
 
         const pj = wilayah ? (wilayah.startsWith('AW0') ? 'Wilayah ' + parseInt(wilayah.replace(/\D/g, ''), 10) : wilayah) : null;
 
@@ -296,7 +295,7 @@ export async function POST(request: NextRequest) {
               qty,
               diameter: dia,
               referensiLokasi: refLok || lokStr,
-              fileName: file.name,
+              fileName: fileCheck.file.name,
               uploadedBy,
             });
           }
@@ -315,19 +314,25 @@ export async function POST(request: NextRequest) {
     // =========================================================================
     if (wsStatusLokasi) {
       for (let r = 5; r <= 3500; r++) {
-        const cellB = wsStatusLokasi['B' + r] || wsStatusLokasi['A' + r];
-        if (!cellB || !cellB.v) continue;
-        const lokStr = String(cellB.v).trim().toUpperCase();
+        const valB = getCellV(wsStatusLokasi, 'B' + r) ?? getCellV(wsStatusLokasi, 'A' + r);
+        if (valB === undefined || valB === null || valB === '') continue;
+        const lokStr = String(valB).trim().toUpperCase();
         if (!lokStr || lokStr === 'LOKASI' || lokStr.startsWith('TOTAL')) continue;
 
-        const strucPlant = wsStatusLokasi['C' + r] ? String(wsStatusLokasi['C' + r].v).trim() : null;
+        const valC = getCellV(wsStatusLokasi, 'C' + r);
+        const strucPlant = valC ? String(valC).trim() : null;
         const wil = strucPlant;
-        const statusLengkap = wsStatusLokasi['D' + r] ? String(wsStatusLokasi['D' + r].v).trim() : null;
+        const valD = getCellV(wsStatusLokasi, 'D' + r);
+        const statusLengkap = valD ? String(valD).trim() : null;
         const status = statusLengkap ? statusLengkap.substring(0, 4) : null;
-        const luasBruto = wsStatusLokasi['E' + r] ? Number(wsStatusLokasi['E' + r].v) : null;
-        const luasAktif = wsStatusLokasi['F' + r] ? Number(wsStatusLokasi['F' + r].v) : null;
-        const luasNetto = wsStatusLokasi['G' + r] ? Number(wsStatusLokasi['G' + r].v) : null;
-        const umurBulan = wsStatusLokasi['X' + r] ? Math.round(Number(wsStatusLokasi['X' + r].v)) : null;
+        const valE = getCellV(wsStatusLokasi, 'E' + r);
+        const luasBruto = valE != null && valE !== '' ? Number(valE) : null;
+        const valF = getCellV(wsStatusLokasi, 'F' + r);
+        const luasAktif = valF != null && valF !== '' ? Number(valF) : null;
+        const valG = getCellV(wsStatusLokasi, 'G' + r);
+        const luasNetto = valG != null && valG !== '' ? Number(valG) : null;
+        const valX = getCellV(wsStatusLokasi, 'X' + r);
+        const umurBulan = valX != null && valX !== '' ? Math.round(Number(valX)) : null;
 
         const validLuasNetto = luasNetto != null && !isNaN(luasNetto) ? luasNetto : (luasAktif != null && !isNaN(luasAktif) ? luasAktif : null);
         const validUmur = umurBulan != null && !isNaN(umurBulan) ? umurBulan : null;

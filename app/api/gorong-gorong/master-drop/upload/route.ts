@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminSession } from '@/lib/gorong-gorong/masterDataApiHelper';
-import * as XLSX from 'xlsx';
+import { loadExcelWorkbook, validateExcelUploadFile } from '@/lib/shared/excelReader';
 import { syncMasterDataDropFromWorkbook } from '@/lib/gorong-gorong/lokasiOrderSnapshot';
 
 export const dynamic = 'force-dynamic';
@@ -15,12 +15,11 @@ export async function POST(request: NextRequest) {
     const mode = (formData.get('mode') as string) || 'full_replace';
     const isPartial = mode === 'partial';
 
-    if (!file) {
-      return NextResponse.json({ success: false, message: 'Berkas Excel wajib diunggah!' }, { status: 400 });
-    }
+    const fileCheck = validateExcelUploadFile(file);
+    if (!fileCheck.ok) return fileCheck.response;
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const wb = XLSX.read(buffer, { type: 'buffer' });
+    const buffer = Buffer.from(await fileCheck.file.arrayBuffer());
+    const wb = await loadExcelWorkbook(buffer);
 
     const totalProcessed = await syncMasterDataDropFromWorkbook(wb, isPartial ? 'partial' : 'full_replace');
 

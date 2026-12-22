@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
 import { requireAuthenticatedUser } from '@/lib/shared/auth';
-import * as XLSX from 'xlsx';
+import {
+  getWorksheetBounds,
+  getWorksheetCellValue,
+  loadExcelWorkbook,
+  unwrapExcelCellValue,
+  validateExcelUploadFile,
+} from '@/lib/shared/excelReader';
 import { syncLokasiOrderDatabase } from '@/lib/gorong-gorong/gorongGorongSyncService';
 import { verifyAdminSession, parseRecordId } from '@/lib/gorong-gorong/masterDataApiHelper';
 
@@ -153,27 +159,21 @@ export async function POST(request: NextRequest) {
     const isPartial = mode === 'partial' || mode === 'merge';
     const uploadedBy = (formData.get('uploadedBy') as string) || 'admin';
 
-    if (!file) {
-      return NextResponse.json(
-        { success: false, message: 'File Excel (.xlsx / .xls) wajib diunggah.' },
-        { status: 400 }
-      );
-    }
+    const fileCheck = validateExcelUploadFile(file);
+    if (!fileCheck.ok) return fileCheck.response;
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const wb = XLSX.read(buffer, { type: 'buffer' });
+    const buffer = Buffer.from(await fileCheck.file.arrayBuffer());
+    const wb = await loadExcelWorkbook(buffer);
 
     // Cari sheet yang relevan: Form 630 SAP, Real Gorong, Data Pasang SAP, atau sheet pertama
-    const findSheet = (patterns: string[]) => {
-      const match = wb.SheetNames.find((name) =>
-        patterns.some((p) => name.trim().toLowerCase().includes(p.toLowerCase()))
-      );
-      return match ? wb.Sheets[match] : null;
-    };
+    const findSheet = (patterns: string[]) =>
+      wb.worksheets.find((sheet) =>
+        patterns.some((p) => sheet.name.trim().toLowerCase().includes(p.toLowerCase()))
+      ) || null;
 
     const ws =
       findSheet(['Form 630', 'Real Gorong', 'Data Pasang SAP', 'Data SAP', 'Pasang SAP']) ||
-      wb.Sheets[wb.SheetNames[0]];
+      wb.worksheets[0];
 
     if (!ws) {
       return NextResponse.json(
@@ -182,7 +182,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:A1');
+    const { maxRow0, maxCol0 } = getWorksheetBounds(ws);
+    const totalRows = ws.rowCount || 0;
+    const getA1Val = (ref: string) => unwrapExcelCellValue(ws.getCell(ref).value);
     const sapList: any[] = [];
     let countD40 = 0;
     let countD60 = 0;
@@ -192,9 +194,9 @@ export async function POST(request: NextRequest) {
 
     // 1. Cek apakah ini Sheet Format Matriks "Data Pasang SAP" (Lokasi Col C, Wil Col D, Tgl Col F, D40..D100)
     let isMatrixSheet = false;
-    for (let r = 1; r <= Math.min(6, range.e.r); r++) {
-      const cG = ws['G' + r]?.v;
-      const cH = ws['H' + r]?.v;
+    for (let r = 1; r <= Math.min(6, totalRows); r++) {
+      const cG = getA1Val('G' + r);
+      const cH = getA1Val('H' + r);
       if (
         (cG === 40 || cG === '40') &&
         (cH === 60 || cH === '60')
@@ -206,15 +208,16 @@ export async function POST(request: NextRequest) {
 
     if (isMatrixSheet) {
       // Pembacaan Matriks Data Pasang SAP (persis seperti di sheet Data Pasang SAP master PG1)
-      for (let r = 5; r <= range.e.r; r++) {
-        const cellC = ws['C' + r] || ws['B' + r];
-        if (!cellC || cellC.v === undefined || cellC.v === null) continue;
-        const lokStr = String(cellC.v).trim().toUpperCase();
+      for (let r = 5; r <= totalRows; r++) {
+        const valC = getA1Val('C' + r) ?? getA1Val('B' + r);
+        if (valC === undefined || valC === null) continue;
+        const lokStr = String(valC).trim().toUpperCase();
         if (!lokStr || lokStr === 'LOKASI' || lokStr.startsWith('TOTAL')) continue;
 
-        const rawWil = ws['D' + r] ? String(ws['D' + r].v).trim().toUpperCase() : '';
+        const valWil = getA1Val('D' + r);
+        const rawWil = valWil !== undefined && valWil !== null ? String(valWil).trim().toUpperCase() : '';
         const wilayah = /^AW0[1-7]$/.test(rawWil) ? rawWil : (/^W0[1-7]$/.test(rawWil) ? 'A' + rawWil : rawWil || null);
-        const rawDate = ws['F' + r] ? ws['F' + r].v : null;
+        const rawDate = getA1Val('F' + r) ?? null;
         const tanggal = parseExcelDate(rawDate) || new Date();
 
         const cleanVal = (val: any) => {
@@ -222,13 +225,13 @@ export async function POST(request: NextRequest) {
           return isNaN(num) ? 0 : Math.round(num);
         };
 
-        const qtyD40 = cleanVal(ws['G' + r]?.v);
-        const qtyD60 = cleanVal(ws['H' + r]?.v);
-        const qtyD80 = cleanVal(ws['I' + r]?.v);
-        const qtyD100 = cleanVal(ws['J' + r]?.v);
+        const qtyD40 = cleanVal(getA1Val('G' + r));
+        const qtyD60 = cleanVal(getA1Val('H' + r));
+        const qtyD80 = cleanVal(getA1Val('I' + r));
+        const qtyD100 = cleanVal(getA1Val('J' + r));
 
-        const cellN = ws['N' + r];
-        const refLok = cellN ? String(cellN.v).trim().toUpperCase() : lokStr;
+        const valN = getA1Val('N' + r);
+        const refLok = valN !== undefined && valN !== null ? String(valN).trim().toUpperCase() : lokStr;
         const pj = wilayah ? (wilayah.startsWith('AW0') ? 'Wilayah ' + parseInt(wilayah.replace(/\D/g, ''), 10) : wilayah) : null;
 
         const diaList: [number, number][] = [
@@ -266,7 +269,7 @@ export async function POST(request: NextRequest) {
               jumlahAir: 0,
               referensiLokasi: refLok || lokStr,
               diameter: dia,
-              fileName: file.name,
+              fileName: fileCheck.file.name,
               uploadedBy,
             });
           }
@@ -280,13 +283,13 @@ export async function POST(request: NextRequest) {
       let headerRowIndex = -1;
       const colMap: Record<string, number> = {};
 
-      for (let r = range.s.r; r <= Math.min(range.s.r + 5, range.e.r); r++) {
+      for (let r = 0; r <= Math.min(5, maxRow0); r++) {
         let matches = 0;
         const tempMap: Record<string, number> = {};
-        for (let c = range.s.c; c <= range.e.c; c++) {
-          const cell = ws[XLSX.utils.encode_cell({ r, c })];
-          if (!cell || cell.v === undefined || cell.v === null) continue;
-          const h = String(cell.v).trim().toLowerCase();
+        for (let c = 0; c <= maxCol0; c++) {
+          const cellVal = getWorksheetCellValue(ws, r, c);
+          if (cellVal === undefined || cellVal === null) continue;
+          const h = String(cellVal).trim().toLowerCase();
 
           if (h.includes('referensi') || h === 'ref lokasi' || h === 'ref. lokasi') {
             tempMap.referensiLokasi = c;
@@ -359,16 +362,16 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      for (let r = headerRowIndex + 1; r <= range.e.r; r++) {
+      for (let r = headerRowIndex + 1; r <= maxRow0; r++) {
         const getVal = (colIndex?: number) => {
           if (colIndex === undefined) return null;
-          const cell = ws[XLSX.utils.encode_cell({ r, c: colIndex })];
-          return cell && cell.v !== undefined && cell.v !== null ? cell.v : null;
+          const val = getWorksheetCellValue(ws, r, colIndex);
+          return val !== undefined && val !== null ? val : null;
         };
 
         const refLokVal = getVal(colMap.referensiLokasi);
         const lokVal = getVal(colMap.lokasi);
-        const extraColB = ws['B' + (r + 1)] ? ws['B' + (r + 1)].v : null;
+        const extraColB = getA1Val('B' + (r + 1)) ?? null;
 
         const rawRefLok = refLokVal ? String(refLokVal).trim().toUpperCase() : '';
         const rawLok = lokVal ? String(lokVal).trim().toUpperCase() : '';
@@ -424,7 +427,7 @@ export async function POST(request: NextRequest) {
           jumlahAir,
           referensiLokasi,
           diameter,
-          fileName: file.name,
+          fileName: fileCheck.file.name,
           uploadedBy,
         });
       }
@@ -486,7 +489,7 @@ export async function POST(request: NextRequest) {
       totalLocations: touchedLocations.length,
       totalBaris: sapList.length,
       totalInserted: sapList.length,
-      fileName: file.name,
+      fileName: fileCheck.file.name,
       totalQty: countD40 + countD60 + countD80 + countD100,
       qtyD40: countD40,
       qtyD60: countD60,

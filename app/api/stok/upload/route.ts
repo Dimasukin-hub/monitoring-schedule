@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
 import { requireAuthenticatedUser } from '@/lib/shared/auth';
-import * as xlsx from 'xlsx';
+import { loadExcelWorkbook, validateExcelUploadFile, worksheetToObjects } from '@/lib/shared/excelReader';
 
 export async function POST(request: Request) {
   const auth = await requireAuthenticatedUser(request);
@@ -11,18 +11,14 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
 
-    if (!file) {
-      return NextResponse.json(
-        { success: false, error: 'File Excel tidak ditemukan dalam request' },
-        { status: 400 }
-      );
-    }
+    const fileCheck = validateExcelUploadFile(file);
+    if (!fileCheck.ok) return fileCheck.response;
 
-    const arrayBuffer = await file.arrayBuffer();
+    const arrayBuffer = await fileCheck.file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    const workbook = xlsx.read(buffer, { type: 'buffer' });
-    if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+    const workbook = await loadExcelWorkbook(buffer);
+    if (!workbook.worksheets || workbook.worksheets.length === 0) {
       return NextResponse.json(
         { success: false, error: 'File Excel tidak memiliki lembar kerja (worksheet)' },
         { status: 400 }
@@ -30,12 +26,12 @@ export async function POST(request: Request) {
     }
 
     // Pick first worksheet or one with 'Stok' / 'Data'
-    const targetSheetName =
-      workbook.SheetNames.find((n) => n.toLowerCase().includes('stok') || n.toLowerCase().includes('data')) ||
-      workbook.SheetNames[0];
+    const worksheet =
+      workbook.worksheets.find((n) => n.name.toLowerCase().includes('stok') || n.name.toLowerCase().includes('data')) ||
+      workbook.worksheets[0];
+    const targetSheetName = worksheet.name;
 
-    const worksheet = workbook.Sheets[targetSheetName];
-    const rawRows = xlsx.utils.sheet_to_json<Record<string, any>>(worksheet, { defval: '' });
+    const rawRows = worksheetToObjects(worksheet, '');
 
     if (rawRows.length === 0) {
       return NextResponse.json(

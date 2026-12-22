@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminSession } from '@/lib/gorong-gorong/masterDataApiHelper';
-import * as XLSX from 'xlsx';
+import { loadExcelWorkbook, validateExcelUploadFile, worksheetTo2DArray } from '@/lib/shared/excelReader';
 import { prisma } from '@/lib/shared/prisma';
 
 export const dynamic = 'force-dynamic';
@@ -56,20 +56,18 @@ export async function POST(request: NextRequest) {
     const mode = (formData.get('mode') as string) || 'full_replace';
     const isPartial = mode === 'partial';
 
-    if (!file) {
-      return NextResponse.json({ success: false, message: 'Berkas Excel wajib diunggah!' }, { status: 400 });
-    }
+    const fileCheck = validateExcelUploadFile(file);
+    if (!fileCheck.ok) return fileCheck.response;
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const wb = XLSX.read(buffer, { type: 'buffer' });
+    const buffer = Buffer.from(await fileCheck.file.arrayBuffer());
+    const wb = await loadExcelWorkbook(buffer);
 
-    const sheetName = wb.SheetNames[0];
-    if (!sheetName) {
+    const ws = wb.worksheets[0];
+    if (!ws) {
       return NextResponse.json({ success: false, message: 'Sheet Excel kosong!' }, { status: 400 });
     }
 
-    const ws = wb.Sheets[sheetName];
-    const rawData: any[] = XLSX.utils.sheet_to_json(ws, { header: 1 });
+    const rawData: any[] = worksheetTo2DArray(ws);
 
     if (rawData.length < 2) {
       return NextResponse.json({ success: false, message: 'Data dalam Excel kosong!' }, { status: 400 });

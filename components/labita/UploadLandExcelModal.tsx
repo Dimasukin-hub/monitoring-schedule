@@ -67,11 +67,13 @@ export default function UploadLandExcelModal({
 
   const validateAndSetFile = (file: File) => {
     setErrorMessage(null);
-    const validExtensions = ['.xlsx', '.xls'];
-    const isExtensionValid = validExtensions.some((ext) => file.name.toLowerCase().endsWith(ext));
-
-    if (!isExtensionValid) {
-      setErrorMessage('Format file tidak didukung! Mohon pilih file Excel berekstensi .xlsx atau .xls.');
+    if (!file.name.toLowerCase().endsWith('.xlsx')) {
+      setErrorMessage('Format file tidak didukung! Mohon pilih file Excel berekstensi .xlsx.');
+      setSelectedFile(null);
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setErrorMessage('Ukuran file terlalu besar! Maksimal 15 MB.');
       setSelectedFile(null);
       return;
     }
@@ -260,7 +262,7 @@ export default function UploadLandExcelModal({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".xlsx, .xls"
+                accept=".xlsx"
                 onChange={handleFileChange}
                 className="hidden"
                 disabled={isLoading}
@@ -285,7 +287,7 @@ export default function UploadLandExcelModal({
                       Klik untuk memilih file atau seret file Excel ke sini
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Mendukung file Excel format <span className="font-semibold text-slate-700 dark:text-slate-300">.xlsx</span> atau <span className="font-semibold text-slate-700 dark:text-slate-300">.xls</span>
+                      Mendukung file Excel format <span className="font-semibold text-slate-700 dark:text-slate-300">.xlsx</span> (maks. 15 MB)
                     </p>
                   </div>
                 </div>

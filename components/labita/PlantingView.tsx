@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import * as XLSX from 'xlsx';
 import {
   Sprout,
   Calendar,

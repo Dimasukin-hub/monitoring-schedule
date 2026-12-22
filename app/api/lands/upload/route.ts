@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
 import { requireAuthenticatedUser } from '@/lib/shared/auth';
-import * as xlsx from 'xlsx';
+import {
+  getWorksheetBounds,
+  getWorksheetCellValue,
+  loadExcelWorkbook,
+  parseExcelSerialDateCode,
+  validateExcelUploadFile,
+} from '@/lib/shared/excelReader';
 import { computeAktivitasTerakhir } from '@/lib/labita/landActivityUtils';
 import { calculateLandPlanSchedule } from '@/lib/labita/planScheduleCascade';
 import { recalculateAndPersistStageStocks } from '@/lib/labita/stageStockCalculator';
@@ -49,7 +55,7 @@ function parseDateString(val: any): string | null {
   }
   const num = typeof val === 'number' ? val : parseFloat(String(val).trim());
   if (!isNaN(num) && num > 30000 && num < 65000) {
-    const d = xlsx.SSF.parse_date_code(num);
+    const d = parseExcelSerialDateCode(num);
     const day = String(d.d).padStart(2, '0');
     const month = String(d.m).padStart(2, '0');
     return `${day}/${month}/${d.y}`;
@@ -98,7 +104,7 @@ function parseMonthYearString(val: any): string | null {
   }
   const num = typeof val === 'number' ? val : parseFloat(s);
   if (!isNaN(num) && num > 30000 && num < 65000) {
-    const d = xlsx.SSF.parse_date_code(num);
+    const d = parseExcelSerialDateCode(num);
     return `${MONTH_NAMES[d.m - 1]}-${String(d.y).slice(2)}`;
   }
   // Format DD/MM/YYYY
@@ -119,7 +125,7 @@ function parseYear(val: any): number | null {
   if (typeof val === 'number') {
     if (val >= 2000 && val <= 2050) return Math.round(val);
     if (val > 30000 && val < 65000) {
-      return xlsx.SSF.parse_date_code(val).y;
+      return parseExcelSerialDateCode(val).y;
     }
     const str = String(val);
     const m = str.match(/^(\d{1,2})(20\d{2})$/);
@@ -253,27 +259,15 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
 
-    if (!file) {
-      return NextResponse.json(
-        { success: false, error: 'File Excel tidak ditemukan dalam permintaan upload' },
-        { status: 400 }
-      );
-    }
+    const fileCheck = validateExcelUploadFile(file);
+    if (!fileCheck.ok) return fileCheck.response;
 
-    const fileName = file.name || '';
-    if (!fileName.match(/\.(xlsx|xls)$/i)) {
-      return NextResponse.json(
-        { success: false, error: 'Format file tidak didukung. Mohon unggah file berekstensi .xlsx atau .xls' },
-        { status: 400 }
-      );
-    }
-
-    const arrayBuffer = await file.arrayBuffer();
+    const arrayBuffer = await fileCheck.file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
     // Baca workbook Excel
-    const wb = xlsx.read(buffer, { type: 'buffer', cellDates: false });
-    if (!wb.SheetNames || wb.SheetNames.length === 0) {
+    const wb = await loadExcelWorkbook(buffer);
+    if (!wb.worksheets || wb.worksheets.length === 0) {
       return NextResponse.json(
         { success: false, error: 'File Excel tidak memiliki lembar kerja (sheet) yang valid.' },
         { status: 400 }
@@ -281,23 +275,22 @@ export async function POST(request: Request) {
     }
 
     // 1. SMART DETECTION SHEET UTAMA:
-    // Tidak lagi mengunci sheet harus bernama 'Master'.
     // Prioritas: 'Data Lahan' -> 'Master' -> 'Sheet1' -> Sheet pertama yang tersedia di file.
-    let targetSheetName = wb.SheetNames.find((name) => {
-      const lower = name.trim().toLowerCase();
+    let sheetMaster = wb.worksheets.find((sheet) => {
+      const lower = sheet.name.trim().toLowerCase();
       return lower === 'data lahan' || lower.includes('data lahan') || lower === 'lahan';
     });
 
-    if (!targetSheetName) {
-      targetSheetName = wb.SheetNames.find((name) => name.trim().toLowerCase() === 'master');
+    if (!sheetMaster) {
+      sheetMaster = wb.worksheets.find((sheet) => sheet.name.trim().toLowerCase() === 'master');
     }
 
-    if (!targetSheetName) {
-      targetSheetName = wb.SheetNames[0];
+    if (!sheetMaster) {
+      sheetMaster = wb.worksheets[0];
     }
 
-    const sheetMaster = wb.Sheets[targetSheetName];
-    if (!sheetMaster || !sheetMaster['!ref']) {
+    const targetSheetName = sheetMaster?.name || '';
+    if (!sheetMaster || sheetMaster.rowCount === 0) {
       return NextResponse.json(
         { success: false, error: `Sheet "${targetSheetName}" kosong atau tidak memiliki data yang valid.` },
         { status: 400 }
@@ -305,30 +298,30 @@ export async function POST(request: Request) {
     }
 
     // Deteksi sheet pendukung jika ada di workbook (misal file legacy Master Schedule)
-    const stokSheetName = wb.SheetNames.find((name) => {
-      const lower = name.trim().toLowerCase();
+    const wsStokSheet = wb.worksheets.find((sheet) => {
+      const lower = sheet.name.trim().toLowerCase();
       return lower === 'stok lahan' || lower.includes('stok lahan');
     });
 
-    const rcnSheetName = wb.SheetNames.find((name) => {
-      const lower = name.trim().toLowerCase();
+    const wsRcnSheet = wb.worksheets.find((sheet) => {
+      const lower = sheet.name.trim().toLowerCase();
       return lower.includes('rcn') || lower.includes('berjln') || lower.includes('summary');
     });
 
-    const rangeMaster = xlsx.utils.decode_range(sheetMaster['!ref']);
-    const getMasterCell = (r: number, c: number) => sheetMaster[xlsx.utils.encode_cell({ r, c })]?.v;
+    const { maxRow0: masterMaxRow0, maxCol0: masterMaxCol0 } = getWorksheetBounds(sheetMaster);
+    const getMasterCell = (r: number, c: number) => getWorksheetCellValue(sheetMaster!, r, c);
 
     // 2. DETEKSI MODE: Cek apakah file menggunakan Template Resmi (header di baris 1-5) atau Master Legacy
     let headerRowIndex = -1;
     const headerColMap = new Map<string, number>();
 
     // Pindai baris 0 s.d. 8 untuk menemukan baris header
-    for (let r = 0; r <= Math.min(8, rangeMaster.e.r); r++) {
+    for (let r = 0; r <= Math.min(8, masterMaxRow0); r++) {
       let foundLokasi = false;
       let foundWilayah = false;
       let foundLuas = false;
 
-      for (let c = rangeMaster.s.c; c <= rangeMaster.e.c; c++) {
+      for (let c = 0; c <= masterMaxCol0; c++) {
         const val = getMasterCell(r, c);
         if (val) {
           const norm = normalizeKey(val);
@@ -341,7 +334,7 @@ export async function POST(request: Request) {
       if (foundLokasi && (foundWilayah || foundLuas)) {
         headerRowIndex = r;
         // Bangun peta kolom header ternormalisasi
-        for (let c = rangeMaster.s.c; c <= rangeMaster.e.c; c++) {
+        for (let c = 0; c <= masterMaxCol0; c++) {
           const val = getMasterCell(r, c);
           if (val) {
             headerColMap.set(normalizeKey(val), c);
@@ -375,7 +368,7 @@ export async function POST(request: Request) {
       // ==========================================================
       // A. PARSING VIA TEMPLATE DATA LAHAN RESMI (Pure Value Inputs)
       // ==========================================================
-      for (let r = headerRowIndex + 1; r <= rangeMaster.e.r; r++) {
+      for (let r = headerRowIndex + 1; r <= masterMaxRow0; r++) {
         const rawLokasi = getValFromHeader(r, ['lokasi', 'petak', 'namapetak', 'location']);
         if (!rawLokasi || String(rawLokasi).trim() === '' || String(rawLokasi).trim() === '-') continue;
         if (String(rawLokasi).trim().toUpperCase() === 'LOKASI') continue;
@@ -637,7 +630,7 @@ export async function POST(request: Request) {
       // ==========================================================
       // B. FALLBACK MODE: MASTER SCHEDULE LEGACY (Sheet Master, r >= 11)
       // ==========================================================
-      for (let r = 11; r <= rangeMaster.e.r; r++) {
+      for (let r = 11; r <= masterMaxRow0; r++) {
         const rawLokasi = getMasterCell(r, 3); // Kolom D: LOKASI
         if (!rawLokasi || String(rawLokasi).trim() === '' || String(rawLokasi).trim() === '-') continue;
         if (rawLokasi === 1 || rawLokasi === '1' || String(rawLokasi).trim().toUpperCase() === 'LOKASI') continue;
@@ -878,8 +871,8 @@ export async function POST(request: Request) {
     const stageStockMap = new Map<string, number>(); // key: "YYYY-M" -> stageStockSummary.id
     let hasStokLahanSheet = false;
 
-    if (stokSheetName && wb.Sheets[stokSheetName]) {
-      const wsStok = wb.Sheets[stokSheetName];
+    if (wsStokSheet) {
+      const wsStok = wsStokSheet;
       hasStokLahanSheet = true;
 
       const yearBlocks = [
@@ -893,24 +886,24 @@ export async function POST(request: Request) {
       for (const block of yearBlocks) {
         const { year, actStart, stokStart } = block;
 
-        const initBk = wsStok[xlsx.utils.encode_cell({ r: stokStart, c: 2 })]?.v || 0;
-        const initBjk = wsStok[xlsx.utils.encode_cell({ r: stokStart + 1, c: 2 })]?.v || 0;
-        const initSN = wsStok[xlsx.utils.encode_cell({ r: stokStart + 2, c: 2 })]?.v || 0;
+        const initBk = getWorksheetCellValue(wsStok, stokStart, 2) || 0;
+        const initBjk = getWorksheetCellValue(wsStok, stokStart + 1, 2) || 0;
+        const initSN = getWorksheetCellValue(wsStok, stokStart + 2, 2) || 0;
 
         for (let mIdx = 0; mIdx < 12; mIdx++) {
           const c = 4 + mIdx;
           const monthName = MONTH_NAMES[mIdx];
           const monthYear = `${monthName}-${String(year).slice(2)}`;
 
-          const bongkar = Number(wsStok[xlsx.utils.encode_cell({ r: actStart, c })]?.v) || 0;
-          const bajak = Number(wsStok[xlsx.utils.encode_cell({ r: actStart + 1, c })]?.v) || 0;
-          const sn = Number(wsStok[xlsx.utils.encode_cell({ r: actStart + 2, c })]?.v) || 0;
-          const tanam = Number(wsStok[xlsx.utils.encode_cell({ r: actStart + 3, c })]?.v) || 0;
+          const bongkar = Number(getWorksheetCellValue(wsStok, actStart, c)) || 0;
+          const bajak = Number(getWorksheetCellValue(wsStok, actStart + 1, c)) || 0;
+          const sn = Number(getWorksheetCellValue(wsStok, actStart + 2, c)) || 0;
+          const tanam = Number(getWorksheetCellValue(wsStok, actStart + 3, c)) || 0;
 
-          const stokBongkar = Number(wsStok[xlsx.utils.encode_cell({ r: stokStart, c })]?.v) || 0;
-          const stokBajak = Number(wsStok[xlsx.utils.encode_cell({ r: stokStart + 1, c })]?.v) || 0;
-          const stokSN = Number(wsStok[xlsx.utils.encode_cell({ r: stokStart + 2, c })]?.v) || 0;
-          const totalStok = Number(wsStok[xlsx.utils.encode_cell({ r: stokStart + 3, c })]?.v) || (stokBongkar + stokBajak + stokSN);
+          const stokBongkar = Number(getWorksheetCellValue(wsStok, stokStart, c)) || 0;
+          const stokBajak = Number(getWorksheetCellValue(wsStok, stokStart + 1, c)) || 0;
+          const stokSN = Number(getWorksheetCellValue(wsStok, stokStart + 2, c)) || 0;
+          const totalStok = Number(getWorksheetCellValue(wsStok, stokStart + 3, c)) || (stokBongkar + stokBajak + stokSN);
 
           const upserted = await prisma.stageStockSummary.upsert({
             where: {
@@ -1175,17 +1168,17 @@ export async function POST(request: Request) {
 
     // 7. SINKRONISASI REKAPITULASI BULANAN (MonthlySummary):
     let tanamRealMonthly: number[] = [];
-    if (rcnSheetName && wb.Sheets[rcnSheetName]) {
-      const wsRcn = wb.Sheets[rcnSheetName];
+    if (wsRcnSheet) {
+      const wsRcn = wsRcnSheet;
       for (let i = 0; i < 12; i++) {
         const r = 136 + i;
-        const val = Number(wsRcn[xlsx.utils.encode_cell({ r, c: 56 })]?.v) || 0;
+        const val = Number(getWorksheetCellValue(wsRcn, r, 56)) || 0;
         tanamRealMonthly.push(Math.round(val * 100) / 100);
       }
-    } else if (hasStokLahanSheet && wb.Sheets[stokSheetName!]) {
-      const wsStok = wb.Sheets[stokSheetName!];
+    } else if (hasStokLahanSheet && wsStokSheet) {
+      const wsStok = wsStokSheet;
       for (let mIdx = 0; mIdx < 12; mIdx++) {
-        const val = Number(wsStok[xlsx.utils.encode_cell({ r: 61, c: 4 + mIdx })]?.v) || 0;
+        const val = Number(getWorksheetCellValue(wsStok, 61, 4 + mIdx)) || 0;
         tanamRealMonthly.push(Math.round(val * 100) / 100);
       }
     }
@@ -1236,7 +1229,7 @@ export async function POST(request: Request) {
       mode: isTemplateMode ? 'template' : 'legacy',
       sheetName: targetSheetName,
       hasStokLahanSheet,
-      hasRcnSheet: Boolean(rcnSheetName),
+      hasRcnSheet: Boolean(wsRcnSheet),
     });
   } catch (error: any) {
     console.error('Error uploading and replacing land excel:', error);

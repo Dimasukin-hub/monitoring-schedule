@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAuthenticatedUser } from '@/lib/shared/auth';
-import * as xlsx from 'xlsx';
+import ExcelJS from 'exceljs';
 
 export async function GET(request: Request) {
   const auth = await requireAuthenticatedUser(request);
@@ -69,31 +69,16 @@ export async function GET(request: Request) {
       ],
     ];
 
-    const wb = xlsx.utils.book_new();
-    const ws = xlsx.utils.aoa_to_sheet(templateHeaders);
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Input Real Tanam&Petik Nanas');
+    for (const row of templateHeaders) {
+      ws.addRow(row);
+    }
 
-    ws['!cols'] = [
-      { wch: 14 }, // Tanggal
-      { wch: 12 }, // Lokasi
-      { wch: 16 }, // Luas Netto
-      { wch: 16 }, // Aktivitas
-      { wch: 10 }, // Standar
-      { wch: 10 }, // Besar
-      { wch: 10 }, // Sedang
-      { wch: 10 }, // Kecil
-      { wch: 12 }, // Total Ha
-      { wch: 12 }, // Total Btg
-      { wch: 14 }, // Jenis Bibit
-      { wch: 12 }, // Wilayah
-      { wch: 14 }, // Awal Tanam
-      { wch: 14 }, // Selesai Tanam
-      { wch: 14 }, // Akum Tanam
-      { wch: 12 }, // % Tanam
-      { wch: 12 }, // Petik Ke-
-    ];
+    const colWidths = [14, 12, 16, 16, 10, 10, 10, 10, 12, 12, 14, 12, 14, 14, 14, 12, 12];
+    ws.columns = colWidths.map((w) => ({ width: w }));
 
-    xlsx.utils.book_append_sheet(wb, ws, 'Input Real Tanam&Petik Nanas');
-    const buffer = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
 
     return new NextResponse(buffer, {
       status: 200,

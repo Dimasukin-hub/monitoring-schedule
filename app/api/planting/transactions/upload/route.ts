@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import * as XLSX from 'xlsx';
+import { loadExcelWorkbook, validateExcelUploadFile, worksheetTo2DArray } from '@/lib/shared/excelReader';
 import { prisma } from '@/lib/shared/prisma';
 import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import { parseDateString, syncRawTransactionToPlanting } from '@/lib/labita/tanamSyncService';
@@ -78,31 +78,26 @@ export async function POST(request: NextRequest) {
     const file = formData.get('file') as File | null;
     const mode = (formData.get('mode') as string) || 'full_replace';
 
-    if (!file) {
-      return NextResponse.json(
-        { success: false, error: 'Berkas Excel wajib diunggah!' },
-        { status: 400 }
-      );
-    }
+    const fileCheck = validateExcelUploadFile(file);
+    if (!fileCheck.ok) return fileCheck.response;
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const wb = XLSX.read(buffer, { type: 'buffer' });
-    const sheetName =
-      wb.SheetNames.find(
+    const buffer = Buffer.from(await fileCheck.file.arrayBuffer());
+    const wb = await loadExcelWorkbook(buffer);
+    const ws =
+      wb.worksheets.find(
         (s) =>
-          s.toLowerCase().includes('input') ||
-          s.toLowerCase().includes('tanam') ||
-          s.toLowerCase().includes('petik')
-      ) || wb.SheetNames[0];
-    const ws = wb.Sheets[sheetName];
-    if (!ws || !ws['!ref']) {
+          s.name.toLowerCase().includes('input') ||
+          s.name.toLowerCase().includes('tanam') ||
+          s.name.toLowerCase().includes('petik')
+      ) || wb.worksheets[0];
+    if (!ws || ws.rowCount === 0) {
       return NextResponse.json(
         { success: false, error: 'Lembar kerja Excel kosong!' },
         { status: 400 }
       );
     }
 
-    const rows: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1 });
+    const rows: any[][] = worksheetTo2DArray(ws);
     if (rows.length < 2) {
       return NextResponse.json(
         { success: false, error: 'Format data Excel kosong atau belum memiliki baris data.' },
@@ -232,8 +227,8 @@ export async function POST(request: NextRequest) {
         akumTanam,
         persenTanam,
         petikKe,
-        sourceFile: file.name || 'Excel Upload',
-        sourceSheet: sheetName,
+        sourceFile: fileCheck.file.name || 'Excel Upload',
+        sourceSheet: ws.name,
       });
 
       if (aktivitas.toLowerCase().includes('tanam')) {

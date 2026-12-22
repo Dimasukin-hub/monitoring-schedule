@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
 import { requireAuthenticatedUser } from '@/lib/shared/auth';
+import {
+  findLandIdsWithAplikasiFields,
+  findLandIdsWithAplikasiTextPatterns,
+} from '@/lib/labita/landJsonFilter';
 import ExcelJS from 'exceljs';
 import { computeAktivitasTerakhir, computeRencanaBeroBongkar } from '@/lib/labita/landActivityUtils';
 
@@ -142,14 +146,7 @@ export async function GET(request: Request) {
     if (bulanTanams.length > 0) {
       const datePatterns = getMonthPatterns(bulanTanams);
 
-      const likeSqlParts = datePatterns.map((p) => `"aplikasiDetails"::text LIKE '%${p}%'`).join(' OR ');
-      let jsonIds: number[] = [];
-      if (likeSqlParts) {
-        const rawJsonLands: any[] = await prisma.$queryRawUnsafe(
-          `SELECT id FROM "Land" WHERE ${likeSqlParts}`
-        );
-        jsonIds = rawJsonLands.map((r) => r.id);
-      }
+      const jsonIds = await findLandIdsWithAplikasiTextPatterns(datePatterns);
 
       const monthOrConditions: any[] = [
         { bulanTanam: { in: bulanTanams } },
@@ -294,26 +291,14 @@ export async function GET(request: Request) {
           const targetFields = filteredFields.length > 0 ? filteredFields : candidateFields;
 
           if (actPatterns.length > 0) {
-            const likeParts = targetFields
-              .flatMap((f) => actPatterns.map((p) => `"aplikasiDetails"->>'${f}' LIKE '%${p}%'`))
-              .join(' OR ');
-            const matchingLands: any[] = await prisma.$queryRawUnsafe(
-              `SELECT id FROM "Land" WHERE ${likeParts}`
-            );
-            const ids = matchingLands.map((r) => r.id);
+            const ids = await findLandIdsWithAplikasiFields(targetFields, actPatterns);
             if (ids.length > 0) {
               allActOrClauses.push({ id: { in: ids } });
             } else {
               allActOrClauses.push({ id: -1 });
             }
           } else {
-            const nullChecks = targetFields
-              .map((f) => `"aplikasiDetails"->>'${f}' IS NOT NULL AND "aplikasiDetails"->>'${f}' != '' AND "aplikasiDetails"->>'${f}' != '-'`)
-              .join(' OR ');
-            const matchingLands: any[] = await prisma.$queryRawUnsafe(
-              `SELECT id FROM "Land" WHERE ${nullChecks}`
-            );
-            const ids = matchingLands.map((r) => r.id);
+            const ids = await findLandIdsWithAplikasiFields(targetFields, []);
             if (ids.length > 0) {
               allActOrClauses.push({ id: { in: ids } });
             } else {
@@ -341,16 +326,10 @@ export async function GET(request: Request) {
       }
 
       // Also check aplikasiDetails JSON (pengolahan dates are realisasi)
-      let jsonIds: number[] = [];
-      if (activityType === 'all' || activityType === 'real') {
-        const likeSqlParts = actPatterns.map((p) => `"aplikasiDetails"::text LIKE '%${p}%'`).join(' OR ');
-        if (likeSqlParts) {
-          const rawJsonLands: any[] = await prisma.$queryRawUnsafe(
-            `SELECT id FROM "Land" WHERE ${likeSqlParts}`
-          );
-          jsonIds = rawJsonLands.map((r) => r.id);
-        }
-      }
+      const jsonIds =
+        activityType === 'all' || activityType === 'real'
+          ? await findLandIdsWithAplikasiTextPatterns(actPatterns)
+          : [];
 
       const monthOrConditions: any[] = [
         {
