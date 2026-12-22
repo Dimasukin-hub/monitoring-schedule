@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
-import { syncMasterDataPindahFromWorkbook } from '@/lib/lokasiOrderSnapshot';
+import { syncMasterDataPindahFromWorkbook } from '@/lib/gorong-gorong/lokasiOrderSnapshot';
 
 export const dynamic = 'force-dynamic';
 

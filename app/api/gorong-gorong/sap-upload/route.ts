@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/shared/prisma';
 import * as XLSX from 'xlsx';
-import { syncLokasiOrderDatabase } from '@/lib/gorongGorongSyncService';
-import { verifyAdminSession, parseRecordId } from '@/lib/masterDataApiHelper';
+import { syncLokasiOrderDatabase } from '@/lib/gorong-gorong/gorongGorongSyncService';
+import { verifyAdminSession, parseRecordId } from '@/lib/gorong-gorong/masterDataApiHelper';
 
 function parseExcelDate(val: any): Date | null {
   if (!val) return null;

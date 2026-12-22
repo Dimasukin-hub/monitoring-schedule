@@ -1,6 +1,6 @@
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
-const { getLandStokCategory } = require('../lib/landClassification');
+const { getLandStokCategory } = require('../lib/labita/landClassification');
 
 async function test() {
   const lands = await prisma.land.findMany({

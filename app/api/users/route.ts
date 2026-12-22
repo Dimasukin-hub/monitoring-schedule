@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { ensureDefaultUsersInDb } from '@/lib/auth';
+import { prisma } from '@/lib/shared/prisma';
+import { ensureDefaultUsersInDb } from '@/lib/shared/auth';
 import {
   FIELD_WILAYAH_ROLES,
   VALID_USER_ROLES,
   canEditMenu,
   hasMenuAccess,
   sanitizeAllowedMenus,
-} from '@/lib/menuAccess';
+} from '@/lib/shared/menuAccess';
 
 function hasAnyUserMgmtView(session: any): boolean {
   return (

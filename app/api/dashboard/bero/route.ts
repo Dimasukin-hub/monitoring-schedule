@@ -3,8 +3,8 @@ import { NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-import { prisma } from '@/lib/prisma';
-import { computeRencanaBeroBongkar } from '@/lib/landActivityUtils';
+import { prisma } from '@/lib/shared/prisma';
+import { computeRencanaBeroBongkar } from '@/lib/labita/landActivityUtils';
 
 function parseDate(dStr: string | null | undefined): Date | null {
   if (!dStr) return null;

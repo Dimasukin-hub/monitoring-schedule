@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/shared/prisma';
 import ExcelJS from 'exceljs';
-import { applyDynamicMasterStatusLokasiAges } from '@/lib/masterDataApiHelper';
+import { applyDynamicMasterStatusLokasiAges } from '@/lib/gorong-gorong/masterDataApiHelper';
 
 export const dynamic = 'force-dynamic';
 

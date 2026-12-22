@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { buildSessionCookieValue } from '@/lib/auth';
-import { sanitizeAllowedMenus } from '@/lib/menuAccess';
+import { prisma } from '@/lib/shared/prisma';
+import { buildSessionCookieValue } from '@/lib/shared/auth';
+import { sanitizeAllowedMenus } from '@/lib/shared/menuAccess';
 
 export async function GET(req: Request) {
   try {

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { buildSessionCookieValue } from '@/lib/auth';
+import { prisma } from '@/lib/shared/prisma';
+import { buildSessionCookieValue } from '@/lib/shared/auth';
 
 export async function POST(req: Request) {
   try {

@@ -109,11 +109,11 @@ async function main() {
 
   console.log(`Generated ${selesaiList.length} selesai locations and ${prosesList.length} proses locations.`);
 
-  const selesaiPath = path.join(process.cwd(), 'lib/listLokasiSelesaiTanam.json');
+  const selesaiPath = path.join(process.cwd(), 'lib/labita/listLokasiSelesaiTanam.json');
   fs.writeFileSync(selesaiPath, JSON.stringify(selesaiList, null, 2));
   console.log(`Saved ${selesaiPath}`);
 
-  const prosesPath = path.join(process.cwd(), 'lib/listLokasiProsesTanam.json');
+  const prosesPath = path.join(process.cwd(), 'lib/labita/listLokasiProsesTanam.json');
   fs.writeFileSync(prosesPath, JSON.stringify(prosesList, null, 2));
   console.log(`Saved ${prosesPath}`);
 }

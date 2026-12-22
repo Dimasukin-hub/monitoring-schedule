@@ -10,35 +10,35 @@ import {
   ArrowLeft,
   LayoutGrid,
 } from 'lucide-react';
-import Header from '@/components/Header';
-import PageLoadingScreen from '@/components/PageLoadingScreen';
-import KpiCards from '@/components/KpiCards';
+import Header from '@/components/shared/Header';
+import PageLoadingScreen from '@/components/shared/PageLoadingScreen';
+import KpiCards from '@/components/labita/KpiCards';
 import {
   RencanaRealisasiSection,
   ProsesTanamSection,
-} from '@/components/ChartsSection';
-import LandTable from '@/components/LandTable';
-import ListStokLahanView from '@/components/ListStokLahanView';
-import LandDetailModal from '@/components/LandDetailModal';
-import LandEditModal from '@/components/LandEditModal';
-import RerataBeroSection from '@/components/RerataBeroSection';
-import PlantingView from '@/components/PlantingView';
-import TanamBenchmarkChart from '@/components/TanamBenchmarkChart';
-import RealTanamKemarinTable from '@/components/RealTanamKemarinTable';
-import RealTanamBibitDonutChart from '@/components/RealTanamBibitDonutChart';
-import SebaranBibitBulanChart from '@/components/SebaranBibitBulanChart';
-import ListLokasiSelesaiTanamTable from '@/components/ListLokasiSelesaiTanamTable';
-import ListLokasiProsesTanamTable from '@/components/ListLokasiProsesTanamTable';
-import InputRealTanamPetikView from '@/components/InputRealTanamPetikView';
-import UserManagementView from '@/components/UserManagementView';
-import { useAuth } from '@/components/AuthProvider';
-import { usePortalAccess } from '@/lib/portalAccess';
-import { canEditMenu, getDefaultPortalRoute, hasMenuAccess, hasPortalAccess } from '@/lib/menuAccess';
+} from '@/components/labita/ChartsSection';
+import LandTable from '@/components/labita/LandTable';
+import ListStokLahanView from '@/components/labita/ListStokLahanView';
+import LandDetailModal from '@/components/labita/LandDetailModal';
+import LandEditModal from '@/components/labita/LandEditModal';
+import RerataBeroSection from '@/components/labita/RerataBeroSection';
+import PlantingView from '@/components/labita/PlantingView';
+import TanamBenchmarkChart from '@/components/labita/TanamBenchmarkChart';
+import RealTanamKemarinTable from '@/components/labita/RealTanamKemarinTable';
+import RealTanamBibitDonutChart from '@/components/labita/RealTanamBibitDonutChart';
+import SebaranBibitBulanChart from '@/components/labita/SebaranBibitBulanChart';
+import ListLokasiSelesaiTanamTable from '@/components/labita/ListLokasiSelesaiTanamTable';
+import ListLokasiProsesTanamTable from '@/components/labita/ListLokasiProsesTanamTable';
+import InputRealTanamPetikView from '@/components/labita/InputRealTanamPetikView';
+import UserManagementView from '@/components/shared/UserManagementView';
+import { useAuth } from '@/components/shared/AuthProvider';
+import { usePortalAccess } from '@/lib/shared/portalAccess';
+import { canEditMenu, getDefaultPortalRoute, hasMenuAccess, hasPortalAccess } from '@/lib/shared/menuAccess';
 import {
   parseLabitaPathname,
   getLabitaRoute,
   LABITA_ROUTES,
-} from '@/lib/portalRoutes';
+} from '@/lib/shared/portalRoutes';
 
 export default function LabitaDashboardPage() {
   const { user, isAdmin, canEditMenuAccess, isLoading: authLoading } = useAuth();

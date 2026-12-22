@@ -141,7 +141,7 @@ async function main() {
     };
   });
 
-  const outPath = path.join(__dirname, '../lib/sebaranBibitBulan.json');
+  const outPath = path.join(__dirname, '../lib/labita/sebaranBibitBulan.json');
   fs.writeFileSync(outPath, JSON.stringify(dataset, null, 2), 'utf8');
   console.log(`Successfully generated ${outPath} with ${dataset.length} months.`);
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/shared/prisma';
 import ExcelJS from 'exceljs';
-import { buildWaterloggingWhere } from '@/lib/waterloggingFilter';
+import { buildWaterloggingWhere } from '@/lib/gorong-gorong/waterloggingFilter';
 
 export const dynamic = 'force-dynamic';
 

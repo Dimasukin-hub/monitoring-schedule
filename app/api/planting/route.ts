@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { syncPlantingToStokLahan, calculateEstSelesaiAndLeadtime } from '@/lib/tanamSyncService';
+import { prisma } from '@/lib/shared/prisma';
+import { syncPlantingToStokLahan, calculateEstSelesaiAndLeadtime } from '@/lib/labita/tanamSyncService';
 
 const MONTHS_MAP: Record<string, number> = {
   jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,

@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { canEditMenu, isMenuViewOnly, sanitizeAllowedMenus } from '@/lib/menuAccess';
+import { prisma } from '@/lib/shared/prisma';
+import { canEditMenu, isMenuViewOnly, sanitizeAllowedMenus } from '@/lib/shared/menuAccess';
 import {
   getAvailableGorongActivities,
   getAvailableGorongPlantStatuses,
   loadGorongPrioritySettings,
   resetGorongPrioritySettings,
   saveGorongPrioritySettings,
-} from '@/lib/gorongPriorityConfigServer';
+} from '@/lib/gorong-gorong/gorongPriorityConfigServer';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;

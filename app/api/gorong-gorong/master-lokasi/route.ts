@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { syncLokasiOrderDatabase } from '@/lib/gorongGorongSyncService';
+import { prisma } from '@/lib/shared/prisma';
+import { syncLokasiOrderDatabase } from '@/lib/gorong-gorong/gorongGorongSyncService';
 import {
   applyDynamicMasterStatusLokasiAges,
   computeMonthsFromTodayWib,
@@ -8,7 +8,7 @@ import {
   verifyAdminSession,
   verifySuperAdminOrAdminSession,
   parseRecordId,
-} from '@/lib/masterDataApiHelper';
+} from '@/lib/gorong-gorong/masterDataApiHelper';
 
 export async function GET(request: NextRequest) {
   try {

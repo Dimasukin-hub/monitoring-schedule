@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
-import { prisma } from '@/lib/prisma';
-import { parseDateString, syncRawTransactionToPlanting } from '@/lib/tanamSyncService';
+import { prisma } from '@/lib/shared/prisma';
+import { parseDateString, syncRawTransactionToPlanting } from '@/lib/labita/tanamSyncService';
 
 export const dynamic = 'force-dynamic';
 

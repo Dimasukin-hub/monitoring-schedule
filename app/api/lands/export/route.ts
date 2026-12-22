@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/shared/prisma';
 import ExcelJS from 'exceljs';
-import { computeAktivitasTerakhir, computeRencanaBeroBongkar } from '@/lib/landActivityUtils';
+import { computeAktivitasTerakhir, computeRencanaBeroBongkar } from '@/lib/labita/landActivityUtils';
 
 function parseParamArray(searchParams: URLSearchParams, key: string): string[] {
   const all = searchParams.getAll(key);

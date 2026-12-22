@@ -1,5 +1,5 @@
 import React from 'react';
-import PortalLandingView from '@/components/PortalLandingView';
+import PortalLandingView from '@/components/shared/PortalLandingView';
 
 export const metadata = {
   title: 'Field Establishment • Great Giant Foods',

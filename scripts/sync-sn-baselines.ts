@@ -1,5 +1,5 @@
-import { prisma } from '../lib/prisma';
-import { recalculateAndPersistStageStocks, syncStokLahanMasterForLand } from '../lib/stageStockCalculator';
+import { prisma } from '../lib/shared/prisma';
+import { recalculateAndPersistStageStocks, syncStokLahanMasterForLand } from '../lib/labita/stageStockCalculator';
 
 async function main() {
   const lands = await prisma.land.findMany({ where: { year: 2026 } });

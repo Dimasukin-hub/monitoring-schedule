@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/shared/prisma';
 import * as XLSX from 'xlsx';
-import { syncLokasiOrderDatabase } from '@/lib/gorongGorongSyncService';
-import { computeMonthsFromTodayWib, resolveMaxForcingDate } from '@/lib/masterDataApiHelper';
+import { syncLokasiOrderDatabase } from '@/lib/gorong-gorong/gorongGorongSyncService';
+import { computeMonthsFromTodayWib, resolveMaxForcingDate } from '@/lib/gorong-gorong/masterDataApiHelper';
 
 export const dynamic = 'force-dynamic';
 

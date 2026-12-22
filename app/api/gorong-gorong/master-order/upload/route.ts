@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
-import { syncMasterDataOrderFromWorkbook } from '@/lib/lokasiOrderSnapshot';
+import { syncMasterDataOrderFromWorkbook } from '@/lib/gorong-gorong/lokasiOrderSnapshot';
 
 export const dynamic = 'force-dynamic';
 

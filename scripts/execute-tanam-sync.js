@@ -187,7 +187,7 @@ async function main() {
 
   prosesList.sort((a, b) => b.progress - a.progress);
 
-  const prosesPath = path.join(process.cwd(), 'lib/listLokasiProsesTanam.json');
+  const prosesPath = path.join(process.cwd(), 'lib/labita/listLokasiProsesTanam.json');
   fs.writeFileSync(prosesPath, JSON.stringify(prosesList, null, 2));
   console.log(`✅ Berhasil memperbarui ${prosesPath} dengan ${prosesList.length} lokasi proses.`);
 

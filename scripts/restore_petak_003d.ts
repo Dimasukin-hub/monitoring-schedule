@@ -1,7 +1,7 @@
-import { prisma } from '../lib/prisma';
+import { prisma } from '../lib/shared/prisma';
 import fs from 'fs';
 import path from 'path';
-import { recalculateAndPersistStageStocks, syncStokLahanMasterForLand } from '../lib/stageStockCalculator';
+import { recalculateAndPersistStageStocks, syncStokLahanMasterForLand } from '../lib/labita/stageStockCalculator';
 
 async function restore() {
   const backupPath = path.join(__dirname, 'backup_petak_003d.json');

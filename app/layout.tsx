@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
-import { ThemeProvider } from '@/components/ThemeProvider';
-import { AuthProvider } from '@/components/AuthProvider';
-import { PwaRegister } from '@/components/PwaRegister';
+import { ThemeProvider } from '@/components/shared/ThemeProvider';
+import { AuthProvider } from '@/components/shared/AuthProvider';
+import { PwaRegister } from '@/components/shared/PwaRegister';
 
 export const metadata: Metadata = {
   title: {

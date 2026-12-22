@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { syncLokasiOrderDatabase, deductMasterDropAsal, restoreMasterDropAsal } from '@/lib/gorongGorongSyncService';
+import { prisma } from '@/lib/shared/prisma';
+import { syncLokasiOrderDatabase, deductMasterDropAsal, restoreMasterDropAsal } from '@/lib/gorong-gorong/gorongGorongSyncService';
 import {
   canEditMenu,
   getEffectivePortalPermissions,
   sanitizeAllowedMenus,
-} from '@/lib/menuAccess';
+} from '@/lib/shared/menuAccess';
 
 async function resolveGorongOrderActor(request: NextRequest) {
   const cookieHeader = request.headers.get('cookie') || '';

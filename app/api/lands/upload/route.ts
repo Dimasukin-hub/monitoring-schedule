@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/shared/prisma';
 import * as xlsx from 'xlsx';
-import { computeAktivitasTerakhir } from '@/lib/landActivityUtils';
-import { calculateLandPlanSchedule } from '@/lib/planScheduleCascade';
-import { recalculateAndPersistStageStocks } from '@/lib/stageStockCalculator';
-import { syncMonthlySummaryFromLands } from '@/lib/syncMonthlySummary';
-import { getLandStokCategory } from '@/lib/landClassification';
+import { computeAktivitasTerakhir } from '@/lib/labita/landActivityUtils';
+import { calculateLandPlanSchedule } from '@/lib/labita/planScheduleCascade';
+import { recalculateAndPersistStageStocks } from '@/lib/labita/stageStockCalculator';
+import { syncMonthlySummaryFromLands } from '@/lib/labita/syncMonthlySummary';
+import { getLandStokCategory } from '@/lib/labita/landClassification';
 
 export const dynamic = 'force-dynamic';
 

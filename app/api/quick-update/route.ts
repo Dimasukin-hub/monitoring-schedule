@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { recalculateAndPersistStageStocks, syncStokLahanMasterForLand } from '@/lib/stageStockCalculator';
-import { computeAktivitasTerakhir, computeRencanaBeroBongkar, isValidDate } from '@/lib/landActivityUtils';
-import { getLandStokCategory } from '@/lib/landClassification';
-import { syncPlantingToStokLahan } from '@/lib/tanamSyncService';
+import { prisma } from '@/lib/shared/prisma';
+import { recalculateAndPersistStageStocks, syncStokLahanMasterForLand } from '@/lib/labita/stageStockCalculator';
+import { computeAktivitasTerakhir, computeRencanaBeroBongkar, isValidDate } from '@/lib/labita/landActivityUtils';
+import { getLandStokCategory } from '@/lib/labita/landClassification';
+import { syncPlantingToStokLahan } from '@/lib/labita/tanamSyncService';
 
 export async function GET(request: Request) {
   try {

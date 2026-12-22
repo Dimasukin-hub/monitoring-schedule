@@ -12,7 +12,7 @@ function run() {
 
   // Load from ts compiled or direct js logic
   const wb = XLSX.readFile(targetFile);
-  const { parseSnapshotFromWorkbook, saveSnapshotToFile } = require('../lib/lokasiOrderSnapshot');
+  const { parseSnapshotFromWorkbook, saveSnapshotToFile } = require('../lib/gorong-gorong/lokasiOrderSnapshot');
   const snap = parseSnapshotFromWorkbook(wb);
   saveSnapshotToFile(snap);
   console.log(`Snapshot generated. Total: ${Object.keys(snap).length}`);

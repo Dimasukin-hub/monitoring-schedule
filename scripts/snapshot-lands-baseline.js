@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { PrismaClient } = require('@prisma/client');
-const { parseDateToMonth } = require('../lib/stageStockCalculator');
+const { parseDateToMonth } = require('../lib/labita/stageStockCalculator');
 
 const prisma = new PrismaClient();
 
@@ -59,7 +59,7 @@ async function run() {
     };
   }
 
-  const outPath = path.join(__dirname, '..', 'lib', 'lands2026Baselines.json');
+  const outPath = path.join(__dirname, '..', 'lib', 'labita', 'lands2026Baselines.json');
   fs.writeFileSync(outPath, JSON.stringify(result, null, 2), 'utf-8');
   console.log(`Successfully generated ${Object.keys(result).length} lands in ${outPath}`);
   console.log('003D Baseline Snapshot:', result['003D']);

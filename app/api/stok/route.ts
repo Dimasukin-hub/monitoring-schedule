@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { StokCategory } from '@/lib/landClassification';
+import { prisma } from '@/lib/shared/prisma';
+import { StokCategory } from '@/lib/labita/landClassification';
 
 export async function GET(request: Request) {
   try {

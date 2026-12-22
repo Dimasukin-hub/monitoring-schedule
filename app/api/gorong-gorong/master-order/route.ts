@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { syncLokasiOrderDatabase } from '@/lib/gorongGorongSyncService';
-import { verifyAdminSession, parseRecordId } from '@/lib/masterDataApiHelper';
+import { prisma } from '@/lib/shared/prisma';
+import { syncLokasiOrderDatabase } from '@/lib/gorong-gorong/gorongGorongSyncService';
+import { verifyAdminSession, parseRecordId } from '@/lib/gorong-gorong/masterDataApiHelper';
 
 export const dynamic = 'force-dynamic';
 

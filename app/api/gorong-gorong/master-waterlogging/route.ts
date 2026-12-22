@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { syncLokasiOrderDatabase } from '@/lib/gorongGorongSyncService';
-import { verifyAdminSession, parseRecordId } from '@/lib/masterDataApiHelper';
-import { buildWaterloggingWhere } from '@/lib/waterloggingFilter';
+import { prisma } from '@/lib/shared/prisma';
+import { syncLokasiOrderDatabase } from '@/lib/gorong-gorong/gorongGorongSyncService';
+import { verifyAdminSession, parseRecordId } from '@/lib/gorong-gorong/masterDataApiHelper';
+import { buildWaterloggingWhere } from '@/lib/gorong-gorong/waterloggingFilter';
 
 export async function GET(request: NextRequest) {
   try {

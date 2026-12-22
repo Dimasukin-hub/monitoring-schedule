@@ -2,26 +2,26 @@
 
 import React, { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import Header from '@/components/Header';
-import PageLoadingScreen from '@/components/PageLoadingScreen';
-import MonitorGorongGorongView from '@/components/MonitorGorongGorongView';
-import ControlBoardGorongGorongView from '@/components/ControlBoardGorongGorongView';
-import FormOrderGorongGorongView from '@/components/FormOrderGorongGorongView';
-import MasterStatusLokasiView from '@/components/MasterStatusLokasiView';
-import MasterWaterloggingView from '@/components/MasterWaterloggingView';
-import MasterSapUploadView from '@/components/MasterSapUploadView';
-import MasterOrderView from '@/components/MasterOrderView';
-import MasterDropView from '@/components/MasterDropView';
-import MasterDataPasangManualView from '@/components/MasterDataPasangManualView';
-import MasterPindahView from '@/components/MasterPindahView';
-import UserManagementView from '@/components/UserManagementView';
-import { useAuth } from '@/components/AuthProvider';
-import { getDefaultPortalRoute, hasMenuAccess, hasPortalAccess } from '@/lib/menuAccess';
+import Header from '@/components/shared/Header';
+import PageLoadingScreen from '@/components/shared/PageLoadingScreen';
+import MonitorGorongGorongView from '@/components/gorong-gorong/MonitorGorongGorongView';
+import ControlBoardGorongGorongView from '@/components/gorong-gorong/ControlBoardGorongGorongView';
+import FormOrderGorongGorongView from '@/components/gorong-gorong/FormOrderGorongGorongView';
+import MasterStatusLokasiView from '@/components/shared/MasterStatusLokasiView';
+import MasterWaterloggingView from '@/components/gorong-gorong/MasterWaterloggingView';
+import MasterSapUploadView from '@/components/gorong-gorong/MasterSapUploadView';
+import MasterOrderView from '@/components/gorong-gorong/MasterOrderView';
+import MasterDropView from '@/components/gorong-gorong/MasterDropView';
+import MasterDataPasangManualView from '@/components/gorong-gorong/MasterDataPasangManualView';
+import MasterPindahView from '@/components/gorong-gorong/MasterPindahView';
+import UserManagementView from '@/components/shared/UserManagementView';
+import { useAuth } from '@/components/shared/AuthProvider';
+import { getDefaultPortalRoute, hasMenuAccess, hasPortalAccess } from '@/lib/shared/menuAccess';
 import {
   parseGorongGorongPathname,
   getGorongGorongRoute,
   GORONG_GORONG_ROUTES,
-} from '@/lib/portalRoutes';
+} from '@/lib/shared/portalRoutes';
 
 export default function GorongGorongPage() {
   const { user, canAccessMonitor, canAccessControlBoard, canAccessMasterData, isLoading: authLoading } = useAuth();

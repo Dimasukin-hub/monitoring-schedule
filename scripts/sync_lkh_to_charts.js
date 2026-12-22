@@ -175,7 +175,7 @@ async function main() {
   }
 
   // --- 1. UPDATE realTanamBibitDonut.json ---
-  const donutPath = path.join(__dirname, '../lib/realTanamBibitDonut.json');
+  const donutPath = path.join(__dirname, '../lib/labita/realTanamBibitDonut.json');
   const existingDonut = JSON.parse(fs.readFileSync(donutPath, 'utf8'));
 
   const newDonut = {};
@@ -314,7 +314,7 @@ async function main() {
   console.log('Successfully saved updated realTanamBibitDonut.json');
 
   // --- 2. UPDATE sebaranBibitBulan.json ---
-  const sebaranPath = path.join(__dirname, '../lib/sebaranBibitBulan.json');
+  const sebaranPath = path.join(__dirname, '../lib/labita/sebaranBibitBulan.json');
   const existingSebaran = JSON.parse(fs.readFileSync(sebaranPath, 'utf8'));
 
   // Months config for sebaran: 0 to 5 are Jan to Jun

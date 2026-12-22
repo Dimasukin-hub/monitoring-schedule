@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/shared/prisma';
 import * as XLSX from 'xlsx';
 import { 
   parseSnapshotFromWorkbook, 
@@ -13,7 +13,7 @@ import {
   syncMasterDataOrderFromWorkbook,
   syncMasterDataDropFromWorkbook,
   ensureMasterSapLoaded
-} from '@/lib/lokasiOrderSnapshot';
+} from '@/lib/gorong-gorong/lokasiOrderSnapshot';
 
 function parseExcelDate(val: any): Date {
   if (!val) return new Date();

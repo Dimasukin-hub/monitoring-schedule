@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import masterLookup from '@/lib/masterLand2017_2020.json';
+import masterLookup from '@/lib/labita/masterLand2017_2020.json';
 
 export async function GET() {
   try {

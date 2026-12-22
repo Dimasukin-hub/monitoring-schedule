@@ -143,7 +143,7 @@ async function run() {
     };
   }
 
-  const outPath = path.join(__dirname, '..', 'lib', 'lands2026Baselines.json');
+  const outPath = path.join(__dirname, '..', 'lib', 'labita', 'lands2026Baselines.json');
   fs.writeFileSync(outPath, JSON.stringify(result, null, 2), 'utf-8');
   console.log(`Saved ${Object.keys(result).length} lands to ${outPath}`);
 

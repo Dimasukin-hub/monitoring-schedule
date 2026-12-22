@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { computeAktivitasTerakhir, sortAktivitasTerakhirList, computeRencanaBeroBongkar } from '@/lib/landActivityUtils';
-import { calculateCascadeRencanaDates, calculateLandPlanSchedule } from '@/lib/planScheduleCascade';
+import { prisma } from '@/lib/shared/prisma';
+import { computeAktivitasTerakhir, sortAktivitasTerakhirList, computeRencanaBeroBongkar } from '@/lib/labita/landActivityUtils';
+import { calculateCascadeRencanaDates, calculateLandPlanSchedule } from '@/lib/labita/planScheduleCascade';
 
 function parseParamArray(searchParams: URLSearchParams, key: string): string[] {
   const all = searchParams.getAll(key);

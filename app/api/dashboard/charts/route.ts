@@ -3,18 +3,18 @@ import { NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-import { prisma } from '@/lib/prisma';
-import { getLandStokCategory } from '@/lib/landClassification';
-import lands2026BaselinesJson from '@/lib/lands2026Baselines.json';
-import { parseDateVal, getEffectiveMonthYear } from '@/lib/stageStockCalculator';
-import { getCurrentMonthName } from '@/lib/stokLahanCalculator';
-import tanamBenchmarkJson from '@/lib/tanamBenchmark.json';
-import realTanamKemarinJson from '@/lib/realTanamKemarin.json';
-import realTanamBibitDonutJson from '@/lib/realTanamBibitDonut.json';
-import sebaranBibitBulanJson from '@/lib/sebaranBibitBulan.json';
-import listLokasiSelesaiTanamJson from '@/lib/listLokasiSelesaiTanam.json';
-import listLokasiProsesTanamJson from '@/lib/listLokasiProsesTanam.json';
-import { getDynamicProsesTanamList, getDynamicCekSelesaiList, getDynamicSelesaiTanamList, getDynamicTanamChartsData } from '@/lib/dynamicTanamCharts';
+import { prisma } from '@/lib/shared/prisma';
+import { getLandStokCategory } from '@/lib/labita/landClassification';
+import lands2026BaselinesJson from '@/lib/labita/lands2026Baselines.json';
+import { parseDateVal, getEffectiveMonthYear } from '@/lib/labita/stageStockCalculator';
+import { getCurrentMonthName } from '@/lib/labita/stokLahanCalculator';
+import tanamBenchmarkJson from '@/lib/labita/tanamBenchmark.json';
+import realTanamKemarinJson from '@/lib/labita/realTanamKemarin.json';
+import realTanamBibitDonutJson from '@/lib/labita/realTanamBibitDonut.json';
+import sebaranBibitBulanJson from '@/lib/labita/sebaranBibitBulan.json';
+import listLokasiSelesaiTanamJson from '@/lib/labita/listLokasiSelesaiTanam.json';
+import listLokasiProsesTanamJson from '@/lib/labita/listLokasiProsesTanam.json';
+import { getDynamicProsesTanamList, getDynamicCekSelesaiList, getDynamicSelesaiTanamList, getDynamicTanamChartsData } from '@/lib/labita/dynamicTanamCharts';
 
 const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 

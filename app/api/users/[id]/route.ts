@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/shared/prisma';
 import {
   FIELD_WILAYAH_ROLES,
   VALID_USER_ROLES,
@@ -10,7 +10,7 @@ import {
   normalizePortalKey,
   PortalKey,
   sanitizeAllowedMenus,
-} from '@/lib/menuAccess';
+} from '@/lib/shared/menuAccess';
 
 const ALL_PORTALS: PortalKey[] = ['gorong_gorong', 'labita', 'sulam'];
 

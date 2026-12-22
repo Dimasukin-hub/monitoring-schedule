@@ -25,7 +25,7 @@ async function main() {
   console.log('=== SYNC PLANTING DETAILS FROM CHART DATASETS ===');
   
   // 1. Read JSON source of truth
-  const jsonPath = path.join(__dirname, '../lib/sebaranBibitBulan.json');
+  const jsonPath = path.join(__dirname, '../lib/labita/sebaranBibitBulan.json');
   const sebaranData = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
 
   // 2. Fetch Land & Planting metadata to enrich records
@@ -97,7 +97,7 @@ async function main() {
           awalTanam,
           selesaiTanam,
           petikKe: null,
-          sourceFile: 'lib/sebaranBibitBulan.json',
+          sourceFile: 'lib/labita/sebaranBibitBulan.json',
           sourceSheet: `Sebaran Bibit ${m.monthKey}`,
         });
       }

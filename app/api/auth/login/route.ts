@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { buildSessionCookieValue, findUserByEmail } from '@/lib/auth';
+import { buildSessionCookieValue, findUserByEmail } from '@/lib/shared/auth';
 
 export async function POST(req: Request) {
   try {

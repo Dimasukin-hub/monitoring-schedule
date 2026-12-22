@@ -129,7 +129,7 @@ async function main() {
   result['all'] = buildPeriod(records);
   console.log(`All period: total ${result['all'].totalHa} Ha`);
 
-  const outputPath = path.join(__dirname, '../lib/realTanamBibitDonut.json');
+  const outputPath = path.join(__dirname, '../lib/labita/realTanamBibitDonut.json');
   fs.writeFileSync(outputPath, JSON.stringify(result, null, 2), 'utf8');
   console.log(`Saved updated realTanamBibitDonut.json to ${outputPath}`);
 

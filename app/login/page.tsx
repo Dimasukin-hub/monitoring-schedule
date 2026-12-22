@@ -3,7 +3,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useAuth } from '@/components/AuthProvider';
+import { useAuth } from '@/components/shared/AuthProvider';
 import {
   AllowedMenusMap,
   PortalKey,
@@ -11,12 +11,12 @@ import {
   hasMenuAccess,
   hasPortalAccess,
   sanitizeAllowedMenus,
-} from '@/lib/menuAccess';
+} from '@/lib/shared/menuAccess';
 import {
   parseGorongGorongPathname,
   parseLabitaPathname,
   parseSulamPathname,
-} from '@/lib/portalRoutes';
+} from '@/lib/shared/portalRoutes';
 import {
   Lock,
   User as UserIcon,

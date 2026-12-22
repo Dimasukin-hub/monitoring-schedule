@@ -1,7 +1,7 @@
-import { prisma } from '../lib/prisma';
+import { prisma } from '../lib/shared/prisma';
 import fs from 'fs';
 import path from 'path';
-import { recalculateAndPersistStageStocks, syncStokLahanMasterForLand } from '../lib/stageStockCalculator';
+import { recalculateAndPersistStageStocks, syncStokLahanMasterForLand } from '../lib/labita/stageStockCalculator';
 
 async function restoreCandidate(lokasi: string) {
   const backupFile = path.join(__dirname, 'backup_test_candidates.json');

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/shared/prisma';
 import * as XLSX from 'xlsx';
-import { syncLokasiOrderDatabase } from '@/lib/gorongGorongSyncService';
+import { syncLokasiOrderDatabase } from '@/lib/gorong-gorong/gorongGorongSyncService';
 
 export const dynamic = 'force-dynamic';
 

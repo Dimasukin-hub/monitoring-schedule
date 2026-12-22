@@ -3,10 +3,10 @@ import { NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-import { prisma } from '@/lib/prisma';
-import { getLandStokCategory } from '@/lib/landClassification';
-import { extractPlantingRecordYmd } from '@/lib/plantingTransactionFilter';
-import { getDbStageStockSummary } from '@/lib/stageStockDb';
+import { prisma } from '@/lib/shared/prisma';
+import { getLandStokCategory } from '@/lib/labita/landClassification';
+import { extractPlantingRecordYmd } from '@/lib/labita/plantingTransactionFilter';
+import { getDbStageStockSummary } from '@/lib/labita/stageStockDb';
 
 export async function GET(request: Request) {
   try {
