@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import ExcelJS from 'exceljs';
 
 export async function GET(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const category = searchParams.get('category')?.toUpperCase() || 'ALL';

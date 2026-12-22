@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import { computeAktivitasTerakhir, computeRencanaBeroBongkar } from '@/lib/labita/landActivityUtils';
 import { calculateCascadeRencanaDates, calculateLandPlanSchedule } from '@/lib/labita/planScheduleCascade';
 import { recalculateAndPersistStageStocks, syncStokLahanMasterForLand, parseDateVal } from '@/lib/labita/stageStockCalculator';
@@ -9,6 +10,9 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { id } = await params;
     const landId = parseInt(id, 10);
@@ -133,6 +137,9 @@ export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { id } = await params;
     const landId = parseInt(id, 10);
@@ -794,6 +801,9 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { id } = await params;
     const landId = parseInt(id, 10);

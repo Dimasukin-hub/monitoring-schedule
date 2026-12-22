@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import { buildPlantingMonthOrConditions } from '@/lib/labita/plantingTransactionFilter';
 import { syncPlantingToStokLahan, syncRawTransactionToPlanting, parseDateString } from '@/lib/labita/tanamSyncService';
 
 export async function GET(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
 
@@ -174,6 +178,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const body = await request.json();
     const {

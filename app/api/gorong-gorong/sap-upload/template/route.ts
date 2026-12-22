@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import ExcelJS from 'exceljs';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'Monitoring Schedule Gorong-Gorong PG1';

@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import { StokCategory } from '@/lib/labita/landClassification';
 
 export async function GET(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const rawCat = searchParams.get('category')?.toUpperCase().replace(/\s+/g, '_') || 'BK';

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import ExcelJS from 'exceljs';
 import { computeAktivitasTerakhir, computeRencanaBeroBongkar } from '@/lib/labita/landActivityUtils';
 
@@ -88,6 +89,9 @@ const ACTIVITY_MAP: Record<string, { code?: string; field?: string; altFields?: 
 };
 
 export async function GET(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search')?.trim() || '';

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import ExcelJS from 'exceljs';
 
 export const dynamic = 'force-dynamic';
@@ -7,7 +8,10 @@ export const dynamic = 'force-dynamic';
  * Generate an empty Excel template whose column order and names match
  * the "Tabel Input Real Tanam & Petik Nanas" table 1-to-1.
  */
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Input Real Tanam&Petik Nanas', {

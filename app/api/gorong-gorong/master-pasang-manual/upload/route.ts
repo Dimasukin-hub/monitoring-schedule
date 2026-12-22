@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { verifyAdminSession } from '@/lib/gorong-gorong/masterDataApiHelper';
 import * as XLSX from 'xlsx';
 import { prisma } from '@/lib/shared/prisma';
 
@@ -46,6 +47,9 @@ function parseDateCell(val: any): Date | null {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await verifyAdminSession(request);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;

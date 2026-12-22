@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { verifyAdminSession } from '@/lib/gorong-gorong/masterDataApiHelper';
 import * as XLSX from 'xlsx';
 import { syncMasterDataDropFromWorkbook } from '@/lib/gorong-gorong/lokasiOrderSnapshot';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  const auth = await verifyAdminSession(request);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;

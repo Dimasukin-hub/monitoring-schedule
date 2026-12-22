@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import { parseDateString, syncRawTransactionToPlanting } from '@/lib/labita/tanamSyncService';
 
 export const dynamic = 'force-dynamic';
@@ -69,6 +70,9 @@ function cleanText(val: unknown): string | null {
  * Both modes synchronize affected locations to Real Tanam Nanas (Planting) via syncRawTransactionToPlanting.
  */
 export async function POST(request: NextRequest) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;

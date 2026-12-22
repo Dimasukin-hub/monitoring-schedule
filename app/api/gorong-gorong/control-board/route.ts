@@ -1,26 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import { hasMenuAccess } from '@/lib/shared/menuAccess';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuthenticatedUser(request);
+    if (!auth.user) return auth.response;
+
     // Validasi otorisasi: mengikuti default 6 role atau kustomisasi akses menu Control Board dari Super Admin
-    const cookieHeader = request.headers.get('cookie') || '';
-    const match = cookieHeader.match(/ggf_session=([^;]+)/);
-    if (match) {
-      try {
-        const user = JSON.parse(decodeURIComponent(match[1]));
-        if (user && user.role && !hasMenuAccess(user, 'gorong_gorong', 'control_board')) {
-          return NextResponse.json(
-            { success: false, message: 'Akses ditolak: Anda tidak memiliki hak akses ke Control Board.' },
-            { status: 403 }
-          );
-        }
-      } catch (eAuth) {
-        // Abaikan parse error jika sesi corrupt
-      }
+    if (!hasMenuAccess(auth.user, 'gorong_gorong', 'control_board')) {
+      return NextResponse.json(
+        { success: false, message: 'Akses ditolak: Anda tidak memiliki hak akses ke Control Board.' },
+        { status: 403 }
+      );
     }
 
     const { searchParams } = new URL(request.url);

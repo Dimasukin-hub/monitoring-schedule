@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
 import * as XLSX from 'xlsx';
 import { syncLokasiOrderDatabase } from '@/lib/gorong-gorong/gorongGorongSyncService';
-import { computeMonthsFromTodayWib, resolveMaxForcingDate } from '@/lib/gorong-gorong/masterDataApiHelper';
+import { computeMonthsFromTodayWib, resolveMaxForcingDate, verifyAdminSession } from '@/lib/gorong-gorong/masterDataApiHelper';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,6 +51,9 @@ function cleanStr(val: any): string | null {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await verifyAdminSession(request);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;

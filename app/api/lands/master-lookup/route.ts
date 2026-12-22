@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import masterLookup from '@/lib/labita/masterLand2017_2020.json';
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     return NextResponse.json({
       success: true,

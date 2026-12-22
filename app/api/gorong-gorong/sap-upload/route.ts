@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import * as XLSX from 'xlsx';
 import { syncLokasiOrderDatabase } from '@/lib/gorong-gorong/gorongGorongSyncService';
 import { verifyAdminSession, parseRecordId } from '@/lib/gorong-gorong/masterDataApiHelper';
@@ -41,6 +42,9 @@ function detectDiameter(text: any): number {
 
 // GET: Ambil daftar data riwayat upload realisasi SAP (19 Kolom)
 export async function GET(request: NextRequest) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search')?.trim().toUpperCase();
@@ -139,6 +143,9 @@ export async function GET(request: NextRequest) {
 
 // POST: Upload file Excel Realisasi SAP (Mendukung 18 Kolom Sesuai Format Form 630 maupun Sheet Data Pasang SAP)
 export async function POST(request: NextRequest) {
+  const auth = await verifyAdminSession(request);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
@@ -511,7 +518,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const auth = verifyAdminSession(request);
+  const auth = await verifyAdminSession(request);
   if (!auth.authorized) return auth.response!;
 
   try {

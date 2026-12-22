@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import fs from 'fs';
 import path from 'path';
 
 export async function POST(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const body = await request.json();
     console.error('🚨 CLIENT RUNTIME ERROR LOGGED:', body);

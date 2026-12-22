@@ -1,46 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import { syncLokasiOrderDatabase, deductMasterDropAsal, restoreMasterDropAsal } from '@/lib/gorong-gorong/gorongGorongSyncService';
 import {
   canEditMenu,
   getEffectivePortalPermissions,
-  sanitizeAllowedMenus,
 } from '@/lib/shared/menuAccess';
-
-async function resolveGorongOrderActor(request: NextRequest) {
-  const cookieHeader = request.headers.get('cookie') || '';
-  const match = cookieHeader.match(/ggf_session=([^;]+)/);
-  if (!match) return null;
-  try {
-    const session = JSON.parse(decodeURIComponent(match[1]));
-    if (!session) return null;
-    if (session.id || session.name) {
-      const dbUser = await prisma.user.findFirst({
-        where: session.id ? { id: Number(session.id) } : { email: String(session.name).toLowerCase() },
-        select: { id: true, role: true, email: true, wilayah: true, allowedMenus: true },
-      });
-      if (dbUser) {
-        return {
-          ...session,
-          id: dbUser.id,
-          role: dbUser.role,
-          name: dbUser.email,
-          wilayah: dbUser.wilayah,
-          allowedMenus: sanitizeAllowedMenus(dbUser.allowedMenus),
-        };
-      }
-    }
-    return {
-      ...session,
-      allowedMenus: sanitizeAllowedMenus(session.allowedMenus),
-    };
-  } catch {
-    return null;
-  }
-}
 
 // GET: Ambil riwayat transaksi terkini ATAU daftar lokasi yang memiliki saldo (mode=saldo_pengirim)
 export async function GET(request: NextRequest) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const mode = searchParams.get('mode');
@@ -174,8 +145,10 @@ export async function POST(request: NextRequest) {
     const validatedData = [];
 
     // Baca sesi user dari cookie ggf_session & database untuk verifikasi izin menu & wilayah
-    const sessionUser = await resolveGorongOrderActor(request);
-    if (sessionUser && !canEditMenu(sessionUser, 'gorong_gorong', 'form_input')) {
+    const auth = await requireAuthenticatedUser(request);
+    if (!auth.user) return auth.response;
+    const sessionUser = auth.user;
+    if (!canEditMenu(sessionUser, 'gorong_gorong', 'form_input')) {
       return NextResponse.json(
         {
           success: false,
@@ -1199,11 +1172,12 @@ export async function PUT(request: NextRequest) {
     const autoWil = mLoc.strucPlant || body.wilayah || existing.wilayah || 'AW01';
 
     // Verifikasi hak akses edit & wilayah di sisi server
-    const sessionUser = await resolveGorongOrderActor(request);
+    const auth = await requireAuthenticatedUser(request);
+    if (!auth.user) return auth.response;
+    const sessionUser = auth.user;
     if (
-      sessionUser &&
-      (!canEditMenu(sessionUser, 'gorong_gorong', 'form_input') ||
-        !getEffectivePortalPermissions(sessionUser, 'gorong_gorong').canEditTransactions)
+      !canEditMenu(sessionUser, 'gorong_gorong', 'form_input') ||
+      !getEffectivePortalPermissions(sessionUser, 'gorong_gorong').canEditTransactions
     ) {
       return NextResponse.json(
         {
@@ -1331,11 +1305,12 @@ export async function DELETE(request: NextRequest) {
     }
 
     // Verifikasi hak akses hapus & wilayah di sisi server
-    const sessionUser = await resolveGorongOrderActor(request);
+    const auth = await requireAuthenticatedUser(request);
+    if (!auth.user) return auth.response;
+    const sessionUser = auth.user;
     if (
-      sessionUser &&
-      (!canEditMenu(sessionUser, 'gorong_gorong', 'form_input') ||
-        !getEffectivePortalPermissions(sessionUser, 'gorong_gorong').canDeleteTransactions)
+      !canEditMenu(sessionUser, 'gorong_gorong', 'form_input') ||
+      !getEffectivePortalPermissions(sessionUser, 'gorong_gorong').canDeleteTransactions
     ) {
       return NextResponse.json(
         {

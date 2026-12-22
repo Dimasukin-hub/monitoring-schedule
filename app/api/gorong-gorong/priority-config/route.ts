@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import { canEditMenu, isMenuViewOnly, sanitizeAllowedMenus } from '@/lib/shared/menuAccess';
 import {
   getAvailableGorongActivities,
@@ -24,72 +24,36 @@ interface MonitorSessionActor {
 async function verifyMonitorGorongSession(
   request: NextRequest
 ): Promise<{ authorized: boolean; actor?: MonitorSessionActor; response?: NextResponse }> {
-  const cookieHeader = request.headers.get('cookie') || '';
-  const match = cookieHeader.match(/ggf_session=([^;]+)/);
-  if (!match) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) {
+    return { authorized: false, response: auth.response };
+  }
+
+  const actor: MonitorSessionActor = {
+    name: auth.user.name || auth.user.email || auth.user.role || 'User',
+    role: auth.user.role,
+    allowedMenus: auth.user.allowedMenus,
+  };
+
+  if (
+    !canEditMenu(actor, 'gorong_gorong', 'monitor_gorong_gorong') ||
+    isMenuViewOnly(actor, 'gorong_gorong', 'monitor_gorong_gorong')
+  ) {
     return {
       authorized: false,
       response: NextResponse.json(
-        { success: false, message: 'Sesi login tidak ditemukan. Silakan login kembali.' },
-        { status: 401 }
+        { success: false, message: 'Akses ditolak. Akun Anda tidak memiliki izin mengubah Atur Prioritas Monitor Gorong-Gorong.' },
+        { status: 403 }
       ),
     };
   }
 
-  try {
-    const rawSession = JSON.parse(decodeURIComponent(match[1]));
-    if (!rawSession || typeof rawSession !== 'object') {
-      return {
-        authorized: false,
-        response: NextResponse.json({ success: false, message: 'Sesi tidak valid.' }, { status: 401 }),
-      };
-    }
-
-    let actor: MonitorSessionActor = {
-      name: String(rawSession.name || rawSession.email || rawSession.role || 'User'),
-      role: String(rawSession.role || ''),
-      allowedMenus: sanitizeAllowedMenus(rawSession.allowedMenus),
-    };
-
-    if (rawSession.id || rawSession.email) {
-      const dbUser = await prisma.user.findFirst({
-        where: rawSession.id
-          ? { id: Number(rawSession.id) }
-          : { email: String(rawSession.email).toLowerCase() },
-        select: { name: true, email: true, role: true, allowedMenus: true },
-      });
-      if (dbUser) {
-        actor = {
-          name: dbUser.name || dbUser.email,
-          role: dbUser.role,
-          allowedMenus: sanitizeAllowedMenus(dbUser.allowedMenus),
-        };
-      }
-    }
-
-    if (
-      !canEditMenu(actor, 'gorong_gorong', 'monitor_gorong_gorong') ||
-      isMenuViewOnly(actor, 'gorong_gorong', 'monitor_gorong_gorong')
-    ) {
-      return {
-        authorized: false,
-        response: NextResponse.json(
-          { success: false, message: 'Akses ditolak. Akun Anda tidak memiliki izin mengubah Atur Prioritas Monitor Gorong-Gorong.' },
-          { status: 403 }
-        ),
-      };
-    }
-
-    return { authorized: true, actor };
-  } catch {
-    return {
-      authorized: false,
-      response: NextResponse.json({ success: false, message: 'Sesi tidak valid.' }, { status: 401 }),
-    };
-  }
+  return { authorized: true, actor };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
   try {
     const [settings, availableActivities, availableStatuses] = await Promise.all([
       loadGorongPrioritySettings(),

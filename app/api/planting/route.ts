@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import { syncPlantingToStokLahan, calculateEstSelesaiAndLeadtime } from '@/lib/labita/tanamSyncService';
 
 const MONTHS_MAP: Record<string, number> = {
@@ -36,6 +37,9 @@ function parseDateTimestamp(str: string | null | undefined): number | null {
 }
 
 export async function GET(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search')?.trim() || '';
@@ -294,6 +298,9 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const body = await request.json();
     const { id, luas, realTanam, jenisBibit, kelasBibit, awalTanam, estSelesai } = body;
@@ -390,6 +397,9 @@ export async function PATCH(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const body = await request.json();
     const { lokasi, luas, jenisBibit, kelasBibit, awalTanam, wilayah } = body;
@@ -467,6 +477,9 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const idParam = searchParams.get('id');

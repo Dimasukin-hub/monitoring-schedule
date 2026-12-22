@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import { reconcileAllGorongGorongMasterData, syncLokasiOrderDatabase } from '@/lib/gorong-gorong/gorongGorongSyncService';
 import { verifyAdminSession, parseRecordId } from '@/lib/gorong-gorong/masterDataApiHelper';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     // Sinkronisasi otomatis dari transaksi riwayat jika ada data yang belum tercatat di tabel master
     try {
@@ -90,7 +94,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const auth = verifyAdminSession(request);
+  const auth = await verifyAdminSession(request);
   if (!auth.authorized) return auth.response!;
 
   try {

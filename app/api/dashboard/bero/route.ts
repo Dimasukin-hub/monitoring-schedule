@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -83,7 +84,10 @@ const BERO_BASELINE_CONFIG: Record<
   'Mar-27': { rfc: 76, defaultRencana: 73, defaultRealisasi: null },
 };
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     // 1. Inisialisasi struktur Range Bero (Grafik Kiri) dengan 5 Kategori
     const rangeBeroChartData: Array<{

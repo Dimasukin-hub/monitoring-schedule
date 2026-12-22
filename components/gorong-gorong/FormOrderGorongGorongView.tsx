@@ -895,7 +895,6 @@ export default function FormOrderGorongGorongView() {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-role': user?.role || (isAdmin ? 'admin' : 'user'),
         },
       });
       const data = await res.json();

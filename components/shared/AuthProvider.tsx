@@ -176,6 +176,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (data.success && data.user) {
           setUser(data.user);
           localStorage.setItem('ggf_auth_user', JSON.stringify(data.user));
+        } else {
+          setUser(null);
+          localStorage.removeItem('ggf_auth_user');
         }
       })
       .catch((err) => console.warn('Auth check warning:', err))

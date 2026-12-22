@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { verifyAdminSession } from '@/lib/gorong-gorong/masterDataApiHelper';
 import * as XLSX from 'xlsx';
 import { syncLokasiOrderDatabase } from '@/lib/gorong-gorong/gorongGorongSyncService';
 
@@ -22,6 +23,9 @@ function cleanStr(val: any): string | null {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await verifyAdminSession(request);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;

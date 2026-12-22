@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import { syncPlantingToStokLahan, syncRawTransactionToPlanting, parseDateString } from '@/lib/labita/tanamSyncService';
 
 export async function GET(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const lokasiParam = searchParams.get('lokasi')?.trim();
@@ -474,6 +478,9 @@ export async function GET(request: Request) {
 
 // Handler PUT: Edit Transaksi Sumber -> Otomatis Recalculate Master Planting (Sesuai Poin 19)
 export async function PUT(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const body = await request.json();
     const {
@@ -564,6 +571,9 @@ export async function PUT(request: Request) {
 
 // Handler DELETE: Hapus Transaksi Sumber -> Otomatis Recalculate Master Planting & Stok Lahan
 export async function DELETE(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const transactionId = searchParams.get('id') || searchParams.get('transactionId');

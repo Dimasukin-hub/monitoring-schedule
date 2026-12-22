@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import { computeAktivitasTerakhir, sortAktivitasTerakhirList, computeRencanaBeroBongkar } from '@/lib/labita/landActivityUtils';
 import { calculateCascadeRencanaDates, calculateLandPlanSchedule } from '@/lib/labita/planScheduleCascade';
 
@@ -133,6 +134,9 @@ const ALL_ACTIVITY_MONTHS = [
 ];
 
 export async function GET(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
@@ -892,6 +896,9 @@ async function prepareAndCreateSingleLand(body: any, db: any = prisma) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const body = await request.json();
 

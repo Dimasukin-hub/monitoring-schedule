@@ -1679,8 +1679,6 @@ export default function MonitorGorongGorongView() {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-role': user?.role || '',
-          'x-user-username': user?.email || '',
         },
         body: JSON.stringify({ lokasi, diameter, status: normalized }),
       });

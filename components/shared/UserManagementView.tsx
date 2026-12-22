@@ -207,19 +207,11 @@ export default function UserManagementView({ portal }: { portal?: string } = {})
     }, 4000);
   };
 
-  const getAuthHeaders = () => ({
-    'x-user-role': currentUser?.role || 'admin',
-    'x-user-username': currentUser?.email || currentUser?.name || 'admin',
-    'x-user-id': String(currentUser?.id || ''),
-  });
-
   const fetchUsers = async (isSilent = false) => {
     if (!isSilent) setLoading(true);
     setRefreshing(true);
     try {
-      const res = await fetch('/api/users', {
-        headers: getAuthHeaders(),
-      });
+      const res = await fetch('/api/users');
       const data = await res.json();
       if (data.success) {
         setUsers(data.data || []);
@@ -304,7 +296,7 @@ export default function UserManagementView({ portal }: { portal?: string } = {})
       const isFieldRole = FIELD_WILAYAH_ROLES.includes(addForm.role);
       const res = await fetch('/api/users', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: cleanUsername,
           name: cleanName || cleanUsername,
@@ -434,7 +426,7 @@ export default function UserManagementView({ portal }: { portal?: string } = {})
 
       const res = await fetch(`/api/users/${editingUser.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: editForm.name.trim(),
           username: editForm.username.trim().toLowerCase(),
@@ -492,7 +484,6 @@ export default function UserManagementView({ portal }: { portal?: string } = {})
       setIsDeleting(true);
       const res = await fetch(`/api/users/${deletingUser.id}`, {
         method: 'DELETE',
-        headers: getAuthHeaders(),
       });
       const data = await res.json();
 

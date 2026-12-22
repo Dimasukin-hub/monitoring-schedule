@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { verifyAdminSession } from '@/lib/gorong-gorong/masterDataApiHelper';
 import * as XLSX from 'xlsx';
 import { 
   parseSnapshotFromWorkbook, 
@@ -41,6 +42,9 @@ function cleanQty(val: any): number {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await verifyAdminSession(request);
+  if (!auth.authorized) return auth.response!;
+
   try {
     await ensureMasterSapLoaded();
     const formData = await request.formData();

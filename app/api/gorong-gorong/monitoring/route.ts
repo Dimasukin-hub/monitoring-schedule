@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import { loadSnapshotFromFile, saveSnapshotToFile, isExcludedGorongGorongLocation, isLocationWithoutWilayah, ensureMasterSapLoaded } from '@/lib/gorong-gorong/lokasiOrderSnapshot';
-import { canEditMenu, sanitizeAllowedMenus } from '@/lib/shared/menuAccess';
+import { canEditMenu } from '@/lib/shared/menuAccess';
 import { compareGorongDefaultQueue, computeGorongPrioritasWithSettings } from '@/lib/gorong-gorong/gorongGorongPriority';
 import { loadGorongPrioritySettings } from '@/lib/gorong-gorong/gorongPriorityConfigServer';
 
@@ -98,6 +99,9 @@ function parseLandActivity(raw: any) {
 }
 
 export async function GET(request: NextRequest) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     await ensureMasterSapLoaded();
     const { searchParams } = new URL(request.url);
@@ -765,43 +769,10 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    // Verifikasi Hak Akses: cookie ggf_session (prioritas DB) atau header x-user-role
-    const roleHeader = request.headers.get('x-user-role');
-    const cookieHeader = request.headers.get('cookie') || '';
-    let isAuthorized = false;
-    let hasSessionCookie = false;
-    const match = cookieHeader.match(/ggf_session=([^;]+)/);
-    if (match) {
-      try {
-        const session = JSON.parse(decodeURIComponent(match[1]));
-        if (session) {
-          hasSessionCookie = true;
-          let actor: any = {
-            ...session,
-            allowedMenus: sanitizeAllowedMenus(session.allowedMenus),
-          };
-          if (session.id || session.name) {
-            const dbUser = await prisma.user.findFirst({
-              where: session.id ? { id: Number(session.id) } : { email: String(session.name).toLowerCase() },
-              select: { id: true, role: true, email: true, allowedMenus: true },
-            });
-            if (dbUser) {
-              actor = {
-                id: dbUser.id,
-                role: dbUser.role,
-                name: dbUser.email,
-                allowedMenus: sanitizeAllowedMenus(dbUser.allowedMenus),
-              };
-            }
-          }
-          isAuthorized = canEditMenu(actor, 'gorong_gorong', 'monitor_gorong_gorong');
-        }
-      } catch {}
-    }
-    if (!hasSessionCookie && (roleHeader === 'admin' || roleHeader === 'super_admin')) {
-      isAuthorized = true;
-    }
-    if (!isAuthorized && (hasSessionCookie || process.env.NODE_ENV === 'production')) {
+    const auth = await requireAuthenticatedUser(request);
+    if (!auth.user) return auth.response;
+
+    if (!canEditMenu(auth.user, 'gorong_gorong', 'monitor_gorong_gorong')) {
       return NextResponse.json(
         { success: false, message: 'Akses ditolak. Akun Anda tidak memiliki izin Edit pada Monitor Gorong-Gorong.' },
         { status: 403 }

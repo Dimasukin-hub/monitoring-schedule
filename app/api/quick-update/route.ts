@@ -1,11 +1,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
+import { requireAuthenticatedUser } from '@/lib/shared/auth';
 import { recalculateAndPersistStageStocks, syncStokLahanMasterForLand } from '@/lib/labita/stageStockCalculator';
 import { computeAktivitasTerakhir, computeRencanaBeroBongkar, isValidDate } from '@/lib/labita/landActivityUtils';
 import { getLandStokCategory } from '@/lib/labita/landClassification';
 import { syncPlantingToStokLahan } from '@/lib/labita/tanamSyncService';
 
 export async function GET(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const yearParam = searchParams.get('year');
@@ -123,6 +127,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.user) return auth.response;
+
   try {
     const body = await request.json();
     const {
