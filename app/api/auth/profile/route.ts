@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
-import { buildSessionCookieValue, requireAuthenticatedUser } from '@/lib/shared/auth';
+import { requireAuthenticatedUser, setSessionCookie } from '@/lib/shared/auth';
 import { sanitizeAllowedMenus } from '@/lib/shared/menuAccess';
 
 export async function PUT(req: Request) {
@@ -38,11 +38,7 @@ export async function PUT(req: Request) {
       user: authData,
     });
 
-    response.cookies.set('ggf_session', buildSessionCookieValue(authData), {
-      httpOnly: false,
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7,
-    });
+    setSessionCookie(response, authData, req);
 
     return response;
   } catch (error: any) {
