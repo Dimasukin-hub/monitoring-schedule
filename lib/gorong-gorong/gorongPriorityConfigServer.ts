@@ -18,7 +18,7 @@ async function readConfigRowJson(): Promise<string | null> {
     return row?.rulesJson ?? null;
   }
   const rows = (await prisma.$queryRawUnsafe(
-    'SELECT "rulesJson" FROM "GorongPriorityConfig" WHERE "configKey" = $1 LIMIT 1',
+    'SELECT "rulesJson" FROM gorong_gorong."GorongPriorityConfig" WHERE "configKey" = $1 LIMIT 1',
     DEFAULT_CONFIG_KEY
   )) as Array<{ rulesJson?: string }>;
   return rows[0]?.rulesJson ?? null;
@@ -42,7 +42,7 @@ async function writeConfigRowJson(rulesJson: string, updatedBy?: string | null):
     return;
   }
   await prisma.$executeRawUnsafe(
-    `INSERT INTO "GorongPriorityConfig" ("configKey", "rulesJson", "updatedBy", "createdAt", "updatedAt")
+    `INSERT INTO gorong_gorong."GorongPriorityConfig" ("configKey", "rulesJson", "updatedBy", "createdAt", "updatedAt")
      VALUES ($1, $2, $3, NOW(), NOW())
      ON CONFLICT ("configKey")
      DO UPDATE SET "rulesJson" = EXCLUDED."rulesJson", "updatedBy" = EXCLUDED."updatedBy", "updatedAt" = NOW()`,

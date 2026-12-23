@@ -12,7 +12,7 @@ export async function findLandIdsWithAplikasiTextPatterns(patterns: string[]): P
 
   const conditions = clean.map((p) => Prisma.sql`"aplikasiDetails"::text LIKE ${'%' + p + '%'}`);
   const rows = await prisma.$queryRaw<Array<{ id: number }>>(
-    Prisma.sql`SELECT id FROM "Land" WHERE ${Prisma.join(conditions, ' OR ')}`
+    Prisma.sql`SELECT id FROM labita."Land" WHERE ${Prisma.join(conditions, ' OR ')}`
   );
   return rows.map((r) => r.id);
 }
@@ -34,7 +34,7 @@ export async function findLandIdsWithAplikasiFields(
       cleanPatterns.map((p) => Prisma.sql`"aplikasiDetails"->>${f} LIKE ${'%' + p + '%'}`)
     );
     const rows = await prisma.$queryRaw<Array<{ id: number }>>(
-      Prisma.sql`SELECT id FROM "Land" WHERE ${Prisma.join(conditions, ' OR ')}`
+      Prisma.sql`SELECT id FROM labita."Land" WHERE ${Prisma.join(conditions, ' OR ')}`
     );
     return rows.map((r) => r.id);
   }
@@ -44,7 +44,7 @@ export async function findLandIdsWithAplikasiFields(
       Prisma.sql`("aplikasiDetails"->>${f} IS NOT NULL AND "aplikasiDetails"->>${f} != '' AND "aplikasiDetails"->>${f} != '-')`
   );
   const rows = await prisma.$queryRaw<Array<{ id: number }>>(
-    Prisma.sql`SELECT id FROM "Land" WHERE ${Prisma.join(conditions, ' OR ')}`
+    Prisma.sql`SELECT id FROM labita."Land" WHERE ${Prisma.join(conditions, ' OR ')}`
   );
   return rows.map((r) => r.id);
 }

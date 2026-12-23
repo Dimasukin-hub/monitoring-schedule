@@ -5,6 +5,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  schemas  = ["public", "labita", "gorong_gorong", "sulam"]
 }
 
 model Land {
@@ -52,6 +53,7 @@ model Land {
   @@index([jenisBibit])
   @@index([kelasBibit])
   @@index([bulanTanam])
+  @@schema("labita")
 }
 
 model LandActivity {
@@ -70,6 +72,7 @@ model LandActivity {
   @@index([landId])
   @@index([code])
   @@index([status])
+  @@schema("labita")
 }
 
 model MonthlySummary {
@@ -88,6 +91,7 @@ model MonthlySummary {
 
   @@index([category])
   @@index([year, monthIndex])
+  @@schema("labita")
 }
 
 model SeedSummary {
@@ -105,6 +109,7 @@ model SeedSummary {
   @@index([period])
   @@index([bibitType])
   @@index([kelas])
+  @@schema("labita")
 }
 
 model StageStockSummary {
@@ -130,6 +135,7 @@ model StageStockSummary {
 
   @@unique([year, monthIndex])
   @@index([year])
+  @@schema("labita")
 }
 
 model LandStageStock {
@@ -148,6 +154,7 @@ model LandStageStock {
   @@index([landId])
   @@index([stageStockSummaryId])
   @@index([stageType])
+  @@schema("labita")
 }
 
 model Planting {
@@ -170,6 +177,7 @@ model Planting {
   @@index([jenisBibit])
   @@index([kelasBibit])
   @@index([status])
+  @@schema("labita")
 }
 
 model PlantingDetail {
@@ -201,6 +209,7 @@ model PlantingDetail {
   @@index([aktivitas])
   @@index([jenisBibit])
   @@index([tanggalDate])
+  @@schema("labita")
 }
 
 model StokLahanMaster {
@@ -229,6 +238,7 @@ model StokLahanMaster {
   @@index([wilayah])
   @@index([status])
   @@index([category])
+  @@schema("labita")
 }
 
 model User {
@@ -242,6 +252,8 @@ model User {
   allowedMenus Json?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  @@schema("public")
 }
 
 // ==========================================
@@ -282,6 +294,7 @@ model MasterStatusLokasi {
   @@index([bibit])
   @@index([kelas])
   @@index([jenis])
+  @@schema("public")
 }
 
 model MasterWaterlogging {
@@ -307,6 +320,7 @@ model MasterWaterlogging {
   @@index([wilayah])
   @@index([dsmbkPlot])
   @@index([dsmPlot])
+  @@schema("gorong_gorong")
 }
 
 model MasterSapGorongGorong {
@@ -341,6 +355,7 @@ model MasterSapGorongGorong {
   @@index([spkId])
   @@index([pasDocument])
   @@index([tanggalRealisasi])
+  @@schema("gorong_gorong")
 }
 
 model TransaksiGorongGorong {
@@ -365,6 +380,7 @@ model TransaksiGorongGorong {
   @@index([jenisTransaksi])
   @@index([tanggal])
   @@index([wilayah])
+  @@schema("gorong_gorong")
 }
 
 model LokasiOrderGorongGorong {
@@ -424,6 +440,7 @@ model LokasiOrderGorongGorong {
   @@index([wilayah])
   @@index([prioritas])
   @@index([statusAll])
+  @@schema("gorong_gorong")
 }
 
 model LokasiBelumOrderGorongGorong {
@@ -441,6 +458,7 @@ model LokasiBelumOrderGorongGorong {
   @@index([lokasi])
   @@index([wilayah])
   @@index([stepOrder])
+  @@schema("gorong_gorong")
 }
 
 model MasterDataOrderGorongGorong {
@@ -462,6 +480,7 @@ model MasterDataOrderGorongGorong {
   @@index([wilayah])
   @@index([tanggal])
   @@index([transaksiId])
+  @@schema("gorong_gorong")
 }
 
 model MasterDataDropGorongGorong {
@@ -482,6 +501,7 @@ model MasterDataDropGorongGorong {
   @@index([wilayah])
   @@index([tanggal])
   @@index([transaksiId])
+  @@schema("gorong_gorong")
 }
 
 model MasterDataPasangManual {
@@ -502,6 +522,7 @@ model MasterDataPasangManual {
   @@index([wilayah])
   @@index([tanggalPasangManual])
   @@index([transaksiId])
+  @@schema("gorong_gorong")
 }
 
 model MasterDataPindahGorongGorong {
@@ -527,6 +548,7 @@ model MasterDataPindahGorongGorong {
   @@index([wilayahPenerima])
   @@index([tanggal])
   @@index([transaksiId])
+  @@schema("gorong_gorong")
 }
 
 // ==========================================
@@ -545,6 +567,7 @@ model MasterSpekBibitSulam {
   updatedAt      DateTime @updatedAt
 
   @@index([spekBBSulamBtg])
+  @@schema("sulam")
 }
 
 model ListSulam {
@@ -587,6 +610,7 @@ model ListSulam {
 
   @@index([lokasi])
   @@index([wilayah])
+  @@schema("sulam")
 }
 
 model MasterDataOrderSulam {
@@ -608,6 +632,7 @@ model MasterDataOrderSulam {
   @@index([lokasi])
   @@index([wilayah])
   @@index([tanggalOrder])
+  @@schema("sulam")
 }
 
 model MasterDataDropBibitSulam {
@@ -630,6 +655,7 @@ model MasterDataDropBibitSulam {
   @@index([lokasi])
   @@index([tanggal])
   @@index([tanggalOrder])
+  @@schema("sulam")
 }
 
 model MasterDataRealSulam {
@@ -650,6 +676,7 @@ model MasterDataRealSulam {
 
   @@index([lokasi])
   @@index([tanggal])
+  @@schema("sulam")
 }
 
 model FormTiketOrderSulam {
@@ -689,6 +716,7 @@ model FormTiketOrderSulam {
   @@index([status])
   @@index([createdAt])
   @@index([exceptionLetterId])
+  @@schema("sulam")
 }
 
 model FormExceptionLetterSulam {
@@ -736,6 +764,7 @@ model FormExceptionLetterSulam {
   @@index([wilayah])
   @@index([status])
   @@index([createdAt])
+  @@schema("sulam")
 }
 
 model FormDropSulam {
@@ -752,6 +781,7 @@ model FormDropSulam {
   @@index([lokasi])
   @@index([wilayah])
   @@index([tanggal])
+  @@schema("sulam")
 }
 
 model FormRealisasiSulam {
@@ -767,6 +797,7 @@ model FormRealisasiSulam {
   @@index([lokasi])
   @@index([wilayah])
   @@index([tanggal])
+  @@schema("sulam")
 }
 
 model GorongPriorityConfig {
@@ -776,5 +807,7 @@ model GorongPriorityConfig {
   updatedBy String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@schema("gorong_gorong")
 }
 
