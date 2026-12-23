@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/shared/prisma';
-import { requireAuthenticatedUser } from '@/lib/shared/auth';
+import { encryptPassword, requireAuthenticatedUser } from '@/lib/shared/auth';
 import {
   FIELD_WILAYAH_ROLES,
   VALID_USER_ROLES,
@@ -180,7 +180,7 @@ export async function PUT(
           { status: 400 }
         );
       }
-      updateData.password = password.trim();
+      updateData.password = encryptPassword(password.trim());
     }
 
     const targetRole = role || existingUser.role;

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/shared/prisma';
-import { setSessionCookie } from '@/lib/shared/auth';
+import { encryptPassword, setSessionCookie } from '@/lib/shared/auth';
 
 export async function POST(req: Request) {
   try {
@@ -66,7 +66,7 @@ export async function POST(req: Request) {
       data: {
         name: cleanName,
         email: cleanUsername,
-        password: rawPassword.trim(),
+        password: encryptPassword(rawPassword.trim()),
         role: targetRole,
       },
     });
